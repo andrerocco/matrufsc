@@ -2,27 +2,37 @@ import {
     createContext,
     createEffect,
     createSignal,
+    onCleanup,
     onMount,
     useContext,
     type Accessor,
     type JSXElement,
 } from "solid-js";
-import { usePlano } from "../plano/Plano.store";
+import { usePlano, type Plano } from "../plano/Plano.store";
 import type { Materia } from "~/data/types";
 import { createSearchParam } from "~/lib/createSearchParam";
 import { campusDataQuery } from "~/lib/campusDataQuery";
 import { getDisciplinaFromJSON } from "~/data/parse";
 import type { JSONCampus, JSONDisciplina } from "~/data/schema";
 import { parseMaterias, serializeMaterias, type MateriaOrigin, type URLMateria } from "./url-parser";
+import { findCombinacao, hashCombinacao, isCombinacaoHash } from "./combinacao-hash";
 
 const MATERIAS_URL_PARAM = "m";
+const COMBINACAO_URL_PARAM = "c";
+const COMBINACAO_WRITE_DELAY_MS = 400;
 
-const UrlStateContext = createContext<{ loading: Accessor<boolean>; origin: MateriaOrigin | undefined }>();
+const UrlStateContext = createContext<{
+    loading: Accessor<boolean>;
+    origin: MateriaOrigin | undefined;
+    combinacaoLost: Accessor<boolean>;
+    dismissCombinacaoLost: () => void;
+}>();
 
 export function UrlStateProvider(props: { children?: JSXElement }) {
-    const { materias, setMaterias } = usePlano();
+    const { materias, setMaterias, planos, currentPlano, setPlanoIndex } = usePlano();
 
     const [urlMaterias, setUrlMaterias] = createSearchParam(MATERIAS_URL_PARAM);
+    const [urlCombinacao, setUrlCombinacao] = createSearchParam(COMBINACAO_URL_PARAM);
     const [ready, setReady] = createSignal(false);
     const parsedMaterias = parseMaterias(urlMaterias());
 
@@ -30,15 +40,46 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
     // reloading the page tries it again.
     let restoredAs: string | undefined;
 
+    // The combinação shown in place of the one the link stood for, until the plano moves on from it.
+    const [standIn, setStandIn] = createSignal<Plano | null>(null);
+
+    createEffect(() => {
+        if (standIn() !== currentPlano()) setStandIn(null);
+    });
+
     // Also runs when Back lands on an entry written before the latest changes, so the URL follows the plano.
     createEffect(() => {
         if (!ready()) return;
 
         const materiasString = serializeMaterias(materias) ?? "";
-        if (materiasString === restoredAs) return;
+        if (materiasString === restoredAs && materiasString !== urlMaterias()) return;
         restoredAs = undefined;
-        if (materiasString !== urlMaterias()) setUrlMaterias(materiasString, { replace: true });
+
+        const plano = currentPlano();
+        const combinacao = plano ? hashCombinacao(plano) : "";
+
+        if (materiasString !== urlMaterias()) {
+            setUrlMaterias(materiasString, { replace: true });
+            if (combinacao !== urlCombinacao()) setUrlCombinacao(combinacao, { replace: true });
+        } else if (combinacao !== urlCombinacao()) {
+            // Stepping through the combinações with a key held down would pass Safari's limit of 100 history
+            // writes per 30 seconds.
+            const timeoutId = window.setTimeout(
+                () => setUrlCombinacao(combinacao, { replace: true }),
+                COMBINACAO_WRITE_DELAY_MS,
+            );
+            onCleanup(() => window.clearTimeout(timeoutId));
+        }
     });
+
+    function restoreCombinacao() {
+        const hash = urlCombinacao();
+        if (!isCombinacaoHash(hash) || planos().length === 0) return;
+
+        const { index, unique } = findCombinacao(planos(), hash);
+        if (index >= 0) setPlanoIndex(index);
+        if (!unique) setStandIn(currentPlano());
+    }
 
     onMount(async () => {
         if (!urlMaterias()) {
@@ -49,6 +90,7 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
         try {
             const remoteMaterias = await queryMaterias(parsedMaterias);
             setMaterias(remoteMaterias);
+            restoreCombinacao();
         } catch (error) {
             console.error("Failed to hydrate materias from URL:", error);
         } finally {
@@ -58,7 +100,14 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
     });
 
     return (
-        <UrlStateContext.Provider value={{ loading: () => !ready(), origin: largestOrigin(parsedMaterias) }}>
+        <UrlStateContext.Provider
+            value={{
+                loading: () => !ready(),
+                origin: largestOrigin(parsedMaterias),
+                combinacaoLost: () => standIn() !== null,
+                dismissCombinacaoLost: () => setStandIn(null),
+            }}
+        >
             {props.children}
         </UrlStateContext.Provider>
     );
