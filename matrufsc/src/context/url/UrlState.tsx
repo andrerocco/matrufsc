@@ -25,11 +25,17 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
     const [urlMaterias, setUrlMaterias] = createSearchParam(MATERIAS_URL_PARAM);
     const [ready, setReady] = createSignal(false);
 
+    // Until the user changes the plano, the link stays in the URL even when part of it could not be read, so that
+    // reloading the page tries it again.
+    let restoredAs: string | undefined;
+
     // Also runs when Back lands on an entry written before the latest changes, so the URL follows the plano.
     createEffect(() => {
         if (!ready()) return;
 
         const materiasString = serializeMaterias(materias) ?? "";
+        if (materiasString === restoredAs) return;
+        restoredAs = undefined;
         if (materiasString !== urlMaterias()) setUrlMaterias(materiasString, { replace: true });
     });
 
@@ -47,6 +53,7 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
         } catch (error) {
             console.error("Failed to hydrate materias from URL:", error);
         } finally {
+            restoredAs = serializeMaterias(materias) ?? "";
             setReady(true);
         }
     });
@@ -95,12 +102,13 @@ async function queryMaterias(parsedUrlMaterias: readonly URLMateria[]): Promise<
         const disciplina = campusData.disciplinaIndex.get(materia.id);
         if (!disciplina) continue;
 
-        const parsedMateria = getDisciplinaFromJSON(
-            disciplina,
-            materia.campus,
-            materia.semester,
-            campusData.data.cursos,
-        );
+        let parsedMateria: Materia;
+        try {
+            parsedMateria = getDisciplinaFromJSON(disciplina, materia.campus, materia.semester, campusData.data.cursos);
+        } catch (error) {
+            console.error(`Skipped materia ${materia.id} from the URL:`, error);
+            continue;
+        }
         parsedMateria.selected = materia.selected; // update selection state from URL
 
         // Update turma selection based on URL

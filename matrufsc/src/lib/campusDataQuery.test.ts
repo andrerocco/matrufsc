@@ -1,6 +1,6 @@
-import { before, describe, test } from "node:test";
+import { before, describe, test, type TestContext } from "node:test";
 import assert from "node:assert";
-import { campusDataQuery } from "./campusDataQuery";
+import { campusDataQuery, loadCampusData } from "./campusDataQuery";
 import { makeCacheStorage } from "./makeCacheStorage";
 import type { JSONCampus, JSONTurma } from "~/data/schema";
 
@@ -50,5 +50,32 @@ describe("campusDataQuery cache", () => {
         await stored.setItem(key, JSON.stringify(CURRENT));
 
         assert.deepStrictEqual(await campusDataQuery.read(source), { hit: true, key, value: CURRENT });
+    });
+});
+
+describe("loadCampusData", () => {
+    function serve(t: TestContext, ...files: object[]) {
+        const asked: (RequestCache | undefined)[] = [];
+        t.mock.method(console, "error", () => {});
+        t.mock.method(globalThis, "fetch", async (_url: string, init?: RequestInit) => {
+            asked.push(init?.cache);
+            return new Response(JSON.stringify(files[asked.length - 1]));
+        });
+        return asked;
+    }
+
+    test("a file the parser cannot read is asked for again past the browser cache", async (t) => {
+        const asked = serve(t, BEFORE_THE_FORMAT_CHANGE, CURRENT);
+
+        assert.deepStrictEqual(await loadCampusData("/data.json"), CURRENT);
+        assert.deepStrictEqual(asked, ["no-cache", "reload"]);
+    });
+
+    test("a file still unreadable when asked for again is refused", async (t) => {
+        serve(t, BEFORE_THE_FORMAT_CHANGE, BEFORE_THE_FORMAT_CHANGE);
+
+        await assert.rejects(loadCampusData("/data.json"), {
+            message: "Disciplina EMB5001 has 4 fields, expected 3.",
+        });
     });
 });
