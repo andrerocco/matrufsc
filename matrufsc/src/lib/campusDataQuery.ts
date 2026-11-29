@@ -24,8 +24,11 @@ async function requestCampusData(url: string, cache: RequestCache) {
         const timing = performance
             .getEntriesByName(resp.url, "resource")
             .find((entry) => entry.startTime >= startedAt) as PerformanceResourceTiming | undefined;
+        const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
         return {
             cache,
+            // "back_forward" is how a restored tab shows up.
+            navigation: navigation?.type,
             unreadable: unreadable === undefined ? undefined : String(unreadable),
             data_extracao: json?.data_extracao,
             transferSize: timing?.transferSize,
@@ -41,16 +44,30 @@ export async function loadCampusData(url: string): Promise<JSONCampus> {
     const first = await requestCampusData(url, "no-cache");
     if (first.unreadable === undefined) return first.json;
 
-    // Browsers have received a file from before a format change, from a source not yet known. Asking again past the
-    // browser cache recovers the file when it came from there, and the report tells that apart from a stale CDN node.
+    // A tab that Chromium restores answers from the browser cache whatever cache mode is asked, however old the copy,
+    // until the page finishes loading. An address the browser has never seen cannot be answered that way, and the
+    // CDN serves the same file for it.
     let second: Awaited<ReturnType<typeof requestCampusData>> | undefined;
     try {
-        second = await requestCampusData(url, "reload");
+        second = await requestCampusData(`${url}?retry=${Date.now()}`, "no-store");
     } finally {
         console.error("Campus data arrived unreadable:", first.describe(), second?.describe() ?? "asking again failed");
     }
     if (second.unreadable !== undefined) throw second.unreadable;
+    replaceBrowserCopy(url);
     return second.json;
+}
+
+// The old copy is still what the browser holds for the file's own address, and every restored tab would read it
+// again. Once the page has loaded the browser obeys the cache mode, so asking then puts the current file in its place.
+function replaceBrowserCopy(url: string) {
+    const replace = () =>
+        fetch(url, { cache: "reload" })
+            .then((resp) => resp.arrayBuffer())
+            .catch(() => {});
+    // The load event has to finish, which is only after its listeners ran.
+    if (document.readyState === "complete") setTimeout(replace);
+    else addEventListener("load", () => setTimeout(replace), { once: true });
 }
 
 async function fetchCampusData(source: { semester: string; campus: JSONCampusCode }): Promise<JSONCampus> {

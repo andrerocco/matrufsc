@@ -55,20 +55,26 @@ describe("campusDataQuery cache", () => {
 
 describe("loadCampusData", () => {
     function serve(t: TestContext, ...files: object[]) {
-        const asked: (RequestCache | undefined)[] = [];
+        const asked: string[] = [];
         t.mock.method(console, "error", () => {});
-        t.mock.method(globalThis, "fetch", async (_url: string, init?: RequestInit) => {
-            asked.push(init?.cache);
+        t.mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) => {
+            asked.push(`${init?.cache} ${url.replace(/\d+$/, "N")}`);
             return new Response(JSON.stringify(files[asked.length - 1]));
         });
         return asked;
     }
 
-    test("a file the parser cannot read is asked for again past the browser cache", async (t) => {
-        const asked = serve(t, BEFORE_THE_FORMAT_CHANGE, CURRENT);
+    test("a file the parser cannot read is asked for again at an address the browser has not cached", async (t) => {
+        const asked = serve(t, BEFORE_THE_FORMAT_CHANGE, CURRENT, CURRENT);
+        globalThis.document = { readyState: "complete" } as Document;
+        t.after(() => Reflect.deleteProperty(globalThis, "document"));
 
         assert.deepStrictEqual(await loadCampusData("/data.json"), CURRENT);
-        assert.deepStrictEqual(asked, ["no-cache", "reload"]);
+        assert.deepStrictEqual(asked, ["no-cache /data.json", "no-store /data.json?retry=N"]);
+
+        // With the page loaded, the old copy the browser kept gives way to the current file.
+        await new Promise((resolve) => setTimeout(resolve));
+        assert.deepStrictEqual(asked.at(-1), "reload /data.json");
     });
 
     test("a file still unreadable when asked for again is refused", async (t) => {
