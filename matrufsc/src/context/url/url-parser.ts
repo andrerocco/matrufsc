@@ -1,7 +1,7 @@
 import { isCampusCode, type JSONCampusCode } from "~/data/schema";
 import type { Materia } from "~/data/types";
 
-interface MateriaOrigin {
+export interface MateriaOrigin {
     campus: JSONCampusCode;
     semester: string;
 }

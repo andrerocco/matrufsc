@@ -13,17 +13,18 @@ import { createSearchParam } from "~/lib/createSearchParam";
 import { campusDataQuery } from "~/lib/campusDataQuery";
 import { getDisciplinaFromJSON } from "~/data/parse";
 import type { JSONCampus, JSONDisciplina } from "~/data/schema";
-import { parseMaterias, serializeMaterias, type URLMateria } from "./url-parser";
+import { parseMaterias, serializeMaterias, type MateriaOrigin, type URLMateria } from "./url-parser";
 
 const MATERIAS_URL_PARAM = "m";
 
-const UrlStateContext = createContext<{ loading: Accessor<boolean> }>();
+const UrlStateContext = createContext<{ loading: Accessor<boolean>; origin: MateriaOrigin | undefined }>();
 
 export function UrlStateProvider(props: { children?: JSXElement }) {
     const { materias, setMaterias } = usePlano();
 
     const [urlMaterias, setUrlMaterias] = createSearchParam(MATERIAS_URL_PARAM);
     const [ready, setReady] = createSignal(false);
+    const parsedMaterias = parseMaterias(urlMaterias());
 
     // Until the user changes the plano, the link stays in the URL even when part of it could not be read, so that
     // reloading the page tries it again.
@@ -40,14 +41,12 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
     });
 
     onMount(async () => {
-        const materiasString = urlMaterias();
-        if (!materiasString) {
+        if (!urlMaterias()) {
             setReady(true);
             return;
         }
 
         try {
-            const parsedMaterias = parseMaterias(materiasString);
             const remoteMaterias = await queryMaterias(parsedMaterias);
             setMaterias(remoteMaterias);
         } catch (error) {
@@ -58,8 +57,19 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
         }
     });
 
-    // TODO: Update selected campus/semester based on URL
-    return <UrlStateContext.Provider value={{ loading: () => !ready() }}>{props.children}</UrlStateContext.Provider>;
+    return (
+        <UrlStateContext.Provider value={{ loading: () => !ready(), origin: largestOrigin(parsedMaterias) }}>
+            {props.children}
+        </UrlStateContext.Provider>
+    );
+}
+
+function largestOrigin(materias: readonly URLMateria[]): MateriaOrigin | undefined {
+    let largest: MateriaQueryGroup | undefined;
+    for (const group of materiasByQueryKey(materias)) {
+        if (!largest || group.materias.length > largest.materias.length) largest = group;
+    }
+    return largest && { campus: largest.campus, semester: largest.semester };
 }
 
 type MateriaQueryGroup = {

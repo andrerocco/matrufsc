@@ -8,7 +8,7 @@ import { campusDataQuery } from "~/lib/campusDataQuery";
 import { usePlano } from "~/context/plano/Plano.store";
 import { MateriaExistsError } from "~/context/plano/errors";
 import { getDisciplinaFromJSON } from "~/data/parse";
-import type { JSONCampus, JSONCampusCode, JSONDisciplina } from "~/data/schema";
+import { isCampusCode, type JSONCampus, type JSONCampusCode, type JSONDisciplina } from "~/data/schema";
 import { useUrlState } from "~/context/url/UrlState";
 import { setUserProperties, track } from "~/lib/analytics";
 // Components
@@ -38,16 +38,28 @@ const CAMPUS: { title: string; value: JSONCampusCode }[] = [
 
 export default function App() {
     const { addMateria, removeMateria, materias } = usePlano();
-    const { loading: urlStateLoading } = useUrlState();
+    const { loading: urlStateLoading, origin: urlOrigin } = useUrlState();
 
     const [semesterOptions] = createResource(fetchAvailableSemesters, {
         storage: createPersistedSignal("matrufsc:semesterOptions"),
     });
-    const [semester, setSemester] = createSignal(semesterOptions()?.[0] ?? undefined);
+    const [semester, setSemester] = createSignal(urlOrigin?.semester ?? semesterOptions()?.[0]);
+    // A cached list can predate the link's semester, which the effect below would then replace.
+    const knownSemesterOptions = () => {
+        const options = semesterOptions();
+        if (semesterOptions.loading && !options?.some((option) => option === semester())) return undefined;
+        return options;
+    };
 
-    const [campus, setCampus] = makePersisted(createSignal<JSONCampusCode>(CAMPUS[0].value), {
+    const [savedCampus, setSavedCampus] = makePersisted(createSignal<JSONCampusCode>(CAMPUS[0].value), {
         name: "matrufsc:campus",
     });
+    const [campus, setCampus] = createSignal(urlOrigin?.campus ?? savedCampus());
+    const changeCampus = (value: string) => {
+        if (!isCampusCode(value)) return;
+        setCampus(value);
+        setSavedCampus(value);
+    };
     const [campusData] = createCachedResource(() => {
         const semesterValue = semester();
         const campusValue = campus();
@@ -58,7 +70,7 @@ export default function App() {
     const catalogo = createMemo(() => buildCatalogo(campusData()));
 
     createEffect(() => {
-        const options = semesterOptions();
+        const options = knownSemesterOptions();
         if (!options) return;
         const current = semester();
         if (current && options.some((option) => option === current)) return;
@@ -104,8 +116,8 @@ export default function App() {
                         class={isTouch() ? "mb-1" : "mb-8 max-sm:mb-5"}
                         campusOptions={CAMPUS}
                         campusValue={campus()}
-                        onCampusChange={setCampus}
-                        semesterOptions={semesterOptions()}
+                        onCampusChange={changeCampus}
+                        semesterOptions={knownSemesterOptions()}
                         semesterValue={semester()}
                         onSemesterChange={setSemester}
                         disabled={urlStateLoading()}
