@@ -1,10 +1,14 @@
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { makePersisted, storageSync } from "@solid-primitives/storage";
+import { track } from "~/lib/analytics";
 import { ANNOUNCEMENTS, type Announcement } from "./items";
 import AnnouncementDialog from "./AnnouncementDialog";
 import IllustrationFrame from "./IllustrationFrame";
 
 const DURATION = 60 * 60 * 1000;
+
+const trackCard = (announcement: Announcement, action: "exibido" | "aberto" | "fechado") =>
+    track(`novidade_card_${action}`, { id: announcement.id });
 
 export default function Announcements() {
     // When each announcement stops showing: `DURATION` after it first appeared, or when it was dismissed.
@@ -34,6 +38,7 @@ export default function Announcements() {
     createEffect(() => {
         const announcement = current();
         if (!announcement) return;
+        trackCard(announcement, "exibido");
         const timeout = setTimeout(expire, endsAt()[announcement.id] - Date.now());
         onCleanup(() => clearTimeout(timeout));
     });
@@ -63,6 +68,7 @@ export default function Announcements() {
                             type="button"
                             class="block w-full cursor-pointer text-left"
                             onClick={() => {
+                                trackCard(announcement, "aberto");
                                 setOpened(announcement);
                                 dismiss(announcement);
                             }}
@@ -80,7 +86,10 @@ export default function Announcements() {
                             type="button"
                             aria-label="Fechar"
                             class="hit-area-2 absolute top-2.5 right-2.5 cursor-pointer text-neutral-700 group-hover:opacity-100 hover:text-black focus-visible:opacity-100 [@media(hover:hover)]:opacity-0"
-                            onClick={() => dismiss(announcement)}
+                            onClick={() => {
+                                trackCard(announcement, "fechado");
+                                dismiss(announcement);
+                            }}
                         >
                             <svg
                                 width="1.25em"
