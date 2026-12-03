@@ -8,9 +8,11 @@ import {
     type Accessor,
     type JSXElement,
 } from "solid-js";
+import * as Sentry from "@sentry/solid";
 import { usePlano, type Plano } from "../plano/Plano.store";
 import type { Materia } from "~/data/types";
 import { createSearchParam } from "~/lib/createSearchParam";
+import { isTouch } from "~/lib/media";
 import { campusDataQuery } from "~/lib/campusDataQuery";
 import { getDisciplinaFromJSON } from "~/data/parse";
 import type { JSONCampus, JSONDisciplina } from "~/data/schema";
@@ -96,7 +98,12 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
         const hash = link.combinacao;
         if (!isCombinacaoHash(hash) || planos().length === 0) return;
 
+        const start = performance.now();
         const { index, unique } = findCombinacao(planos(), hash);
+        Sentry.metrics.distribution("combinacao.busca", performance.now() - start, {
+            unit: "millisecond",
+            attributes: { faixa: `${10 ** Math.floor(Math.log10(planos().length))}+`, toque: isTouch() },
+        });
         if (index >= 0) setPlanoIndex(index);
         if (!unique) setStandIn(currentPlano());
     }
