@@ -21,18 +21,13 @@ const MATERIAS_URL_PARAM = "m";
 const COMBINACAO_URL_PARAM = "c";
 const COMBINACAO_WRITE_DELAY_MS = 1000;
 
-let pendingWrite: (() => void) | undefined;
-
-/** Writes the combinação still waiting on its delay, so the address reflects the grid right now. */
-export function flushUrl() {
-    pendingWrite?.();
-}
-
 const UrlStateContext = createContext<{
     loading: Accessor<boolean>;
     origin: MateriaOrigin | undefined;
     combinacaoLost: Accessor<boolean>;
     dismissCombinacaoLost: () => void;
+    /** Makes the URL match the screen right away, for a link about to be shared. */
+    syncUrl: () => void;
 }>();
 
 export function UrlStateProvider(props: { children?: JSXElement }) {
@@ -43,9 +38,10 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
     const [ready, setReady] = createSignal(false);
     const parsedMaterias = parseMaterias(urlMaterias());
 
-    // Until the user changes the plano, the link stays in the URL even when part of it could not be read, so that
-    // reloading the page tries it again.
-    let restoredAs: string | undefined;
+    // What the screen showed once the link was opened. Until the user changes it or shares the link, the link stays
+    // as it was opened, even when part of it could not be read or its combinação is gone, so that reloading the page
+    // tries it again.
+    let opened: { materias: string; combinacao: string } | undefined;
 
     // The combinação shown in place of the one the link stood for, until the plano moves on from it.
     const [standIn, setStandIn] = createSignal<Plano | null>(null);
@@ -54,33 +50,41 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
         if (standIn() !== currentPlano()) setStandIn(null);
     });
 
+    const shownMaterias = () => serializeMaterias(materias) ?? "";
+    const shownCombinacao = () => {
+        const plano = currentPlano();
+        return plano ? hashCombinacao(plano) : "";
+    };
+
+    function writeUrl() {
+        const materiasString = shownMaterias();
+        if (materiasString !== urlMaterias()) setUrlMaterias(materiasString, { replace: true });
+        const combinacao = shownCombinacao();
+        if (combinacao !== urlCombinacao()) setUrlCombinacao(combinacao, { replace: true });
+    }
+
+    function syncUrl() {
+        if (!ready()) return;
+        opened = undefined;
+        writeUrl();
+    }
+
     // Also runs when Back lands on an entry written before the latest changes, so the URL follows the plano.
     createEffect(() => {
         if (!ready()) return;
 
-        const materiasString = serializeMaterias(materias) ?? "";
-        if (materiasString === restoredAs && materiasString !== urlMaterias()) return;
-        restoredAs = undefined;
-
-        const plano = currentPlano();
-        const combinacao = plano ? hashCombinacao(plano) : "";
+        const materiasString = shownMaterias();
+        const combinacao = shownCombinacao();
+        if (opened?.materias === materiasString && opened.combinacao === combinacao) return;
+        opened = undefined;
 
         if (materiasString !== urlMaterias()) {
-            setUrlMaterias(materiasString, { replace: true });
-            if (combinacao !== urlCombinacao()) setUrlCombinacao(combinacao, { replace: true });
+            writeUrl();
         } else if (combinacao !== urlCombinacao()) {
             // Stepping through the combinações with a key held down would pass Safari's limit of 100 history
             // writes per 30 seconds.
-            const write = () => setUrlCombinacao(combinacao, { replace: true });
-            const timeoutId = window.setTimeout(write, COMBINACAO_WRITE_DELAY_MS);
-            pendingWrite = () => {
-                window.clearTimeout(timeoutId);
-                write();
-            };
-            onCleanup(() => {
-                window.clearTimeout(timeoutId);
-                pendingWrite = undefined;
-            });
+            const timeoutId = window.setTimeout(writeUrl, COMBINACAO_WRITE_DELAY_MS);
+            onCleanup(() => window.clearTimeout(timeoutId));
         }
     });
 
@@ -106,7 +110,7 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
         } catch (error) {
             console.error("Failed to hydrate materias from URL:", error);
         } finally {
-            restoredAs = serializeMaterias(materias) ?? "";
+            opened = { materias: shownMaterias(), combinacao: shownCombinacao() };
             setReady(true);
         }
     });
@@ -118,6 +122,7 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
                 origin: largestOrigin(parsedMaterias),
                 combinacaoLost: () => standIn() !== null,
                 dismissCombinacaoLost: () => setStandIn(null),
+                syncUrl,
             }}
         >
             {props.children}
