@@ -2,46 +2,107 @@ import {
     createContext,
     createEffect,
     createSignal,
+    onCleanup,
     onMount,
     useContext,
     type Accessor,
     type JSXElement,
 } from "solid-js";
-import { usePlano } from "../plano/Plano.store";
+import { usePlano, type Plano } from "../plano/Plano.store";
 import type { Materia } from "~/data/types";
 import { createSearchParam } from "~/lib/createSearchParam";
 import { campusDataQuery } from "~/lib/campusDataQuery";
 import { getDisciplinaFromJSON } from "~/data/parse";
 import type { JSONCampus, JSONDisciplina } from "~/data/schema";
 import { parseMaterias, serializeMaterias, type MateriaOrigin, type URLMateria } from "./url-parser";
+import { findCombinacao, hashCombinacao, isCombinacaoHash } from "./combinacao-hash";
 
 const MATERIAS_URL_PARAM = "m";
+const COMBINACAO_URL_PARAM = "c";
+const COMBINACAO_WRITE_DELAY_MS = 1000;
 
-const UrlStateContext = createContext<{ loading: Accessor<boolean>; origin: MateriaOrigin | undefined }>();
+const UrlStateContext = createContext<{
+    loading: Accessor<boolean>;
+    origin: MateriaOrigin | undefined;
+    combinacaoLost: Accessor<boolean>;
+    dismissCombinacaoLost: () => void;
+    syncUrl: () => void;
+}>();
 
 export function UrlStateProvider(props: { children?: JSXElement }) {
-    const { materias, setMaterias } = usePlano();
+    const { materias, setMaterias, planos, currentPlano, setPlanoIndex } = usePlano();
 
     const [urlMaterias, setUrlMaterias] = createSearchParam(MATERIAS_URL_PARAM);
+    const [urlCombinacao, setUrlCombinacao] = createSearchParam(COMBINACAO_URL_PARAM);
     const [ready, setReady] = createSignal(false);
-    const parsedMaterias = parseMaterias(urlMaterias());
+    // Read before a reload with a sheet open goes back to the entry under the sheet's, which holds an older link
+    // (see layerHistory).
+    const link = { materias: urlMaterias(), combinacao: urlCombinacao() };
+    const parsedMaterias = parseMaterias(link.materias);
 
-    // Until the user changes the plano, the link stays in the URL even when part of it could not be read, so that
-    // reloading the page tries it again.
-    let restoredAs: string | undefined;
+    // Until the screen changes or the link is shared, the URL keeps the opened link, even when part of it could not
+    // be read, so that reloading tries it again.
+    let opened: { materias: string; combinacao: string } | undefined;
+
+    const [standIn, setStandIn] = createSignal<Plano | null>(null);
+
+    createEffect(() => {
+        if (standIn() !== currentPlano()) setStandIn(null);
+    });
+
+    const shownMaterias = () => serializeMaterias(materias) ?? "";
+    const shownCombinacao = () => {
+        const plano = currentPlano();
+        return plano ? hashCombinacao(plano) : "";
+    };
+
+    function writeUrl() {
+        const materiasString = shownMaterias();
+        if (materiasString !== urlMaterias()) setUrlMaterias(materiasString, { replace: true });
+        const combinacao = shownCombinacao();
+        if (combinacao !== urlCombinacao()) setUrlCombinacao(combinacao, { replace: true });
+    }
+
+    function syncUrl() {
+        if (!ready()) return;
+        opened = undefined;
+        writeUrl();
+    }
 
     // Also runs when Back lands on an entry written before the latest changes, so the URL follows the plano.
     createEffect(() => {
         if (!ready()) return;
 
-        const materiasString = serializeMaterias(materias) ?? "";
-        if (materiasString === restoredAs) return;
-        restoredAs = undefined;
-        if (materiasString !== urlMaterias()) setUrlMaterias(materiasString, { replace: true });
+        const materiasString = shownMaterias();
+        const combinacao = shownCombinacao();
+        if (opened?.materias === materiasString && opened.combinacao === combinacao) {
+            if (link.materias !== urlMaterias()) setUrlMaterias(link.materias, { replace: true });
+            if (link.combinacao !== urlCombinacao()) setUrlCombinacao(link.combinacao, { replace: true });
+            return;
+        }
+        opened = undefined;
+
+        if (materiasString !== urlMaterias()) {
+            writeUrl();
+        } else if (combinacao !== urlCombinacao()) {
+            // Stepping through the combinações with a key held down would pass Safari's limit of 100 history
+            // writes per 30 seconds.
+            const timeoutId = window.setTimeout(writeUrl, COMBINACAO_WRITE_DELAY_MS);
+            onCleanup(() => window.clearTimeout(timeoutId));
+        }
     });
 
+    function restoreCombinacao() {
+        const hash = link.combinacao;
+        if (!isCombinacaoHash(hash) || planos().length === 0) return;
+
+        const { index, unique } = findCombinacao(planos(), hash);
+        if (index >= 0) setPlanoIndex(index);
+        if (!unique) setStandIn(currentPlano());
+    }
+
     onMount(async () => {
-        if (!urlMaterias()) {
+        if (!link.materias) {
             setReady(true);
             return;
         }
@@ -49,16 +110,25 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
         try {
             const remoteMaterias = await queryMaterias(parsedMaterias);
             setMaterias(remoteMaterias);
+            restoreCombinacao();
         } catch (error) {
             console.error("Failed to hydrate materias from URL:", error);
         } finally {
-            restoredAs = serializeMaterias(materias) ?? "";
+            opened = { materias: shownMaterias(), combinacao: shownCombinacao() };
             setReady(true);
         }
     });
 
     return (
-        <UrlStateContext.Provider value={{ loading: () => !ready(), origin: largestOrigin(parsedMaterias) }}>
+        <UrlStateContext.Provider
+            value={{
+                loading: () => !ready(),
+                origin: largestOrigin(parsedMaterias),
+                combinacaoLost: () => standIn() !== null,
+                dismissCombinacaoLost: () => setStandIn(null),
+                syncUrl,
+            }}
+        >
             {props.children}
         </UrlStateContext.Provider>
     );
@@ -82,7 +152,6 @@ async function queryMaterias(parsedUrlMaterias: readonly URLMateria[]): Promise<
     const groups = materiasByQueryKey(parsedUrlMaterias);
     if (groups.length === 0) return [];
 
-    // Fetch remote data for each unique campus-semester combination in the URL
     const sources = groups.map((group) => ({
         campus: group.campus,
         semester: group.semester,
@@ -98,7 +167,6 @@ async function queryMaterias(parsedUrlMaterias: readonly URLMateria[]): Promise<
     }
 
     // TODO: Store errors and display then to warn about invalid URL entries
-    // Search each URL materia in the fetched data and reconstruct the Materia objects
     const materias: Materia[] = [];
     const visitedIds = new Set<string>();
 
@@ -119,9 +187,8 @@ async function queryMaterias(parsedUrlMaterias: readonly URLMateria[]): Promise<
             console.error(`Skipped materia ${materia.id} from the URL:`, error);
             continue;
         }
-        parsedMateria.selected = materia.selected; // update selection state from URL
+        parsedMateria.selected = materia.selected;
 
-        // Update turma selection based on URL
         if (materia.unselectedTurmas.length > 0) {
             const unselectedTurmas = new Set(materia.unselectedTurmas);
             for (const turma of parsedMateria.turmas) {

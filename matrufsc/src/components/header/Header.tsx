@@ -6,6 +6,7 @@ import X from "lucide-solid/icons/x";
 import { useClickOutside } from "~/components/search/useClickOutside";
 import { useImageExport } from "~/context/image-export/ImageExport";
 import { track } from "~/lib/analytics";
+import { useUrlState } from "~/context/url/UrlState";
 import { isTouch } from "~/lib/media";
 
 export default function Header(props: {
@@ -120,6 +121,7 @@ function HeaderSelect(props: JSX.SelectHTMLAttributes<HTMLSelectElement>) {
 // `data-export-open` lets what shares its row make room for the options.
 export function ExportOptions() {
     const { isExportingImage, exportImage } = useImageExport();
+    const { syncUrl } = useUrlState();
 
     const [showingExportOptions, setShowingExportOptions] = createSignal(false);
     const [shareStatus, setShareStatus] = createSignal<"idle" | "copied" | "error">("idle");
@@ -152,6 +154,7 @@ export function ExportOptions() {
     const handleShareLink = async () => {
         track("salvar_compartilhar_link");
         try {
+            syncUrl();
             await writeClipboard(window.location.href);
             setShareStatus("copied");
             scheduleShareReset(1800);

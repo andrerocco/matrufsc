@@ -1,13 +1,11 @@
-import { createSignal, onCleanup } from "solid-js";
+import { createSignal } from "solid-js";
+
+// Shared, so that Back updates every parameter at once.
+const [search, setSearch] = createSignal(window.location.search);
+window.addEventListener("popstate", () => setSearch(window.location.search));
 
 export function createSearchParam(key: string) {
-    const read = () => new URLSearchParams(window.location.search).get(key) ?? "";
-
-    const [value, setValue] = createSignal(read());
-
-    const onPopState = () => setValue(read());
-    window.addEventListener("popstate", onPopState);
-    onCleanup(() => window.removeEventListener("popstate", onPopState));
+    const value = () => new URLSearchParams(search()).get(key) ?? "";
 
     const update = (next: string, options: { replace?: boolean } = {}) => {
         const url = new URL(window.location.href);
@@ -19,7 +17,7 @@ export function createSearchParam(key: string) {
         if (options.replace) history.replaceState(history.state, "", url);
         else history.pushState(null, "", url);
 
-        setValue(next);
+        setSearch(window.location.search);
     };
 
     return [value, update] as const;
