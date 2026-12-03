@@ -8,8 +8,7 @@ const PATTERN = new RegExp(`^[${ALPHABET}]{${LENGTH}}$`);
 
 export const isCombinacaoHash = (value: string) => PATTERN.test(value);
 
-// The combinação as the grid shows it: the slots each matéria takes. Turma ids, salas and how the slots split
-// into aulas stay out. Links already saved carry a hash of this text, so changing it makes them all stop matching.
+// Links already saved carry a hash of this text: changing what goes into it makes them all stop matching.
 function gradeKey(plano: Plano): string {
     return plano.map(entryKey).sort().join("|");
 }
@@ -55,10 +54,6 @@ function hashKey(key: string): string {
 
 export const hashCombinacao = (plano: Plano) => hashKey(gradeKey(plano));
 
-/**
- * The combinação a link's hash stands for, or -1. `unique` is false when none has the hash, and when two that
- * look different share it.
- */
 export function findCombinacao(planos: Plano[], hash: string): { index: number; unique: boolean } {
     const keys = planos.map(gradeKey);
     const matches = new Set(keys.filter((key) => hashKey(key) === hash));

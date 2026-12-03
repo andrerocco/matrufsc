@@ -26,7 +26,6 @@ const UrlStateContext = createContext<{
     origin: MateriaOrigin | undefined;
     combinacaoLost: Accessor<boolean>;
     dismissCombinacaoLost: () => void;
-    /** Makes the URL match the screen right away, for a link about to be shared. */
     syncUrl: () => void;
 }>();
 
@@ -36,17 +35,15 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
     const [urlMaterias, setUrlMaterias] = createSearchParam(MATERIAS_URL_PARAM);
     const [urlCombinacao, setUrlCombinacao] = createSearchParam(COMBINACAO_URL_PARAM);
     const [ready, setReady] = createSignal(false);
-    // Read right away: reloading with a sheet open goes back to the entry under the sheet's, which may hold an
-    // older link (see layerHistory).
+    // Read before a reload with a sheet open goes back to the entry under the sheet's, which holds an older link
+    // (see layerHistory).
     const link = { materias: urlMaterias(), combinacao: urlCombinacao() };
     const parsedMaterias = parseMaterias(link.materias);
 
-    // What the screen showed once the link was opened. Until the user changes it or shares the link, the link stays
-    // as it was opened, even when part of it could not be read or its combinação is gone, so that reloading the page
-    // tries it again.
+    // Until the screen changes or the link is shared, the URL keeps the opened link, even when part of it could not
+    // be read, so that reloading tries it again.
     let opened: { materias: string; combinacao: string } | undefined;
 
-    // The combinação shown in place of the one the link stood for, until the plano moves on from it.
     const [standIn, setStandIn] = createSignal<Plano | null>(null);
 
     createEffect(() => {
@@ -155,7 +152,6 @@ async function queryMaterias(parsedUrlMaterias: readonly URLMateria[]): Promise<
     const groups = materiasByQueryKey(parsedUrlMaterias);
     if (groups.length === 0) return [];
 
-    // Fetch remote data for each unique campus-semester combination in the URL
     const sources = groups.map((group) => ({
         campus: group.campus,
         semester: group.semester,
@@ -171,7 +167,6 @@ async function queryMaterias(parsedUrlMaterias: readonly URLMateria[]): Promise<
     }
 
     // TODO: Store errors and display then to warn about invalid URL entries
-    // Search each URL materia in the fetched data and reconstruct the Materia objects
     const materias: Materia[] = [];
     const visitedIds = new Set<string>();
 
@@ -192,9 +187,8 @@ async function queryMaterias(parsedUrlMaterias: readonly URLMateria[]): Promise<
             console.error(`Skipped materia ${materia.id} from the URL:`, error);
             continue;
         }
-        parsedMateria.selected = materia.selected; // update selection state from URL
+        parsedMateria.selected = materia.selected;
 
-        // Update turma selection based on URL
         if (materia.unselectedTurmas.length > 0) {
             const unselectedTurmas = new Set(materia.unselectedTurmas);
             for (const turma of parsedMateria.turmas) {
