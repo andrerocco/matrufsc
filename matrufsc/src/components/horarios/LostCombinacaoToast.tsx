@@ -1,10 +1,18 @@
-import { Show } from "solid-js";
+import { createEffect, onCleanup, Show } from "solid-js";
 import X from "lucide-solid/icons/x";
 import { useUrlState } from "~/context/url/UrlState";
 import Toast from "~/components/toast/Toast";
 
+const NOTICE_MS = 6000;
+
 export default function LostCombinacaoToast() {
     const { combinacaoLost, dismissCombinacaoLost } = useUrlState();
+
+    createEffect(() => {
+        if (!combinacaoLost()) return;
+        const timeoutId = window.setTimeout(dismissCombinacaoLost, NOTICE_MS);
+        onCleanup(() => window.clearTimeout(timeoutId));
+    });
 
     return (
         <Show when={combinacaoLost()}>
