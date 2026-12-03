@@ -36,7 +36,10 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
     const [urlMaterias, setUrlMaterias] = createSearchParam(MATERIAS_URL_PARAM);
     const [urlCombinacao, setUrlCombinacao] = createSearchParam(COMBINACAO_URL_PARAM);
     const [ready, setReady] = createSignal(false);
-    const parsedMaterias = parseMaterias(urlMaterias());
+    // Read right away: reloading with a sheet open goes back to the entry under the sheet's, which may hold an
+    // older link (see layerHistory).
+    const link = { materias: urlMaterias(), combinacao: urlCombinacao() };
+    const parsedMaterias = parseMaterias(link.materias);
 
     // What the screen showed once the link was opened. Until the user changes it or shares the link, the link stays
     // as it was opened, even when part of it could not be read or its combinação is gone, so that reloading the page
@@ -75,7 +78,11 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
 
         const materiasString = shownMaterias();
         const combinacao = shownCombinacao();
-        if (opened?.materias === materiasString && opened.combinacao === combinacao) return;
+        if (opened?.materias === materiasString && opened.combinacao === combinacao) {
+            if (link.materias !== urlMaterias()) setUrlMaterias(link.materias, { replace: true });
+            if (link.combinacao !== urlCombinacao()) setUrlCombinacao(link.combinacao, { replace: true });
+            return;
+        }
         opened = undefined;
 
         if (materiasString !== urlMaterias()) {
@@ -89,7 +96,7 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
     });
 
     function restoreCombinacao() {
-        const hash = urlCombinacao();
+        const hash = link.combinacao;
         if (!isCombinacaoHash(hash) || planos().length === 0) return;
 
         const { index, unique } = findCombinacao(planos(), hash);
@@ -98,7 +105,7 @@ export function UrlStateProvider(props: { children?: JSXElement }) {
     }
 
     onMount(async () => {
-        if (!urlMaterias()) {
+        if (!link.materias) {
             setReady(true);
             return;
         }
