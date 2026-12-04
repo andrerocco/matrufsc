@@ -9,11 +9,18 @@ let busy = false;
 // unless what hands it the touch holds the page still, as `swipeRows` does.
 export function dragRow(event: PointerEvent, rows: HTMLElement[], from: number, onDrop: (to: number) => void) {
     if (busy || event.button !== 0 || from < 0) return;
+    const handle = event.currentTarget as HTMLElement;
+    const { pointerId } = event;
+    // A touch that `swipeRows` hands over may already be up, and capturing it then throws
+    try {
+        handle.setPointerCapture(pointerId);
+    } catch (error) {
+        console.error("Pointer to drag a row is no longer down:", error);
+        return;
+    }
     busy = true;
     event.preventDefault();
 
-    const handle = event.currentTarget as HTMLElement;
-    const { pointerId } = event;
     const row = rows[from];
     const rects = rows.map((other) => other.getBoundingClientRect());
     const { top, height } = rects[from];
@@ -23,7 +30,6 @@ export function dragRow(event: PointerEvent, rows: HTMLElement[], from: number, 
     let pointerY = startY;
     let to = from;
 
-    handle.setPointerCapture(pointerId);
     row.dataset.dragging = "";
     for (const other of rows) if (other !== row) other.style.transition = `transform ${SETTLE_MS}ms ease`;
 
