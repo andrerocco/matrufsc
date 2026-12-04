@@ -164,8 +164,9 @@ export function swipeRows(list: HTMLElement, onRemove: (row: HTMLElement) => voi
         const row = [...list.children].find((child) => child.contains(target)) as HTMLElement | undefined;
         if (!row || busy || !event.isTrusted || !event.isPrimary || event.pointerType === "mouse") return;
 
-        // A control in the row (the handle that reorders it) gets the touch only after it rests there for `HOLD`.
-        // A touch that moves sooner swipes the row or scrolls the page, as anywhere else in the list.
+        // A control in the row (the handle that reorders it) gets the touch only after it rests there for `HOLD`,
+        // and takes it by capturing the pointer. A touch that moves sooner swipes the row or scrolls the page, as
+        // anywhere else in the list.
         const control = target.closest("button");
         if (control) event.stopPropagation();
 
@@ -185,6 +186,8 @@ export function swipeRows(list: HTMLElement, onRemove: (row: HTMLElement) => voi
                   handed = true;
                   const from = { pointerId, pointerType, clientX: startX, clientY: startY };
                   control.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, ...from }));
+                  // Not taken, or the touch ended without `release` seeing it
+                  if (!control.hasPointerCapture(pointerId)) end();
               }, HOLD)
             : undefined;
 
