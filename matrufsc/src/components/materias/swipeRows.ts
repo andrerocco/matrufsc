@@ -227,8 +227,16 @@ export function swipeRows(list: HTMLElement, onRemove: (row: HTMLElement) => voi
             if (released.pointerId !== pointerId) return;
             const swiped = swiping;
             const lifted = released.type === "pointerup";
+            const tapped = lifted && control && !swiped && !handed;
             end();
             if (lifted && (swiped || open === row)) swallowClick();
+
+            // A tap on the handle shows the action a swipe would, for it to be found
+            if (tapped) {
+                rest(row);
+                settle(row, ACTION);
+                return;
+            }
 
             if (!swiped) {
                 if (open !== row) return;
