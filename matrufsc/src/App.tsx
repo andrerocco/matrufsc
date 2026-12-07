@@ -27,6 +27,7 @@ import Announcements from "~/components/announcements/Announcements";
 import UndoToast from "~/components/materias/UndoToast";
 import LostCombinacaoToast from "~/components/horarios/LostCombinacaoToast";
 import PickToast, { announcePick } from "~/components/search/PickToast";
+import { countPick, endSearchSession, startSearchSession } from "~/components/search/searchSession";
 import { WITH_SHEET } from "~/components/sheet/Sheet";
 import { isTouch } from "~/lib/media";
 
@@ -90,6 +91,7 @@ export default function App() {
             // On a touch screen the turmas open over the search, so they wait for a tap on the matéria.
             addMateria(parsedMateria, !isTouch());
             if (isTouch()) announcePick(parsedMateria.id, true);
+            countPick(parsedMateria.id, true);
             track("materia_adicionada", {
                 materias_no_plano: materias.length,
                 departamento: parsedMateria.id.slice(0, 3),
@@ -158,7 +160,10 @@ export default function App() {
                             onRemove={(disciplina) => {
                                 removeMateria(disciplina[0]);
                                 announcePick(disciplina[0], false);
+                                countPick(disciplina[0], false);
                             }}
+                            onSheetOpen={startSearchSession}
+                            onSheetClose={endSearchSession}
                         />
                         <Show when={!isTouch()}>
                             <Materias class="mt-6 max-sm:mt-4" />

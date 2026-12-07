@@ -49,6 +49,8 @@ export default function Search<T>(props: {
     // In the sheet an item already picked is marked, and a tap on it removes it.
     picked: (item: T) => boolean;
     onRemove: (item: T) => void;
+    onSheetOpen?: () => void;
+    onSheetClose?: () => void;
     getLabel: (item: T) => { code: string; name: string };
     filter: (segments: Segment[]) => SearchRow<T>[];
     filterScope?: unknown;
@@ -125,11 +127,13 @@ export default function Search<T>(props: {
         apply(EMPTY);
         setOpen(true);
         focusLine();
+        props.onSheetOpen?.();
     };
 
     const closeSheet = () => {
         setOpen(false);
         lineRef?.blur();
+        props.onSheetClose?.();
     };
 
     // A sheet that mounts already open stays out of sight while it holds the page.
