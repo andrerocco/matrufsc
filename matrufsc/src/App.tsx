@@ -26,6 +26,7 @@ import CombinacaoSpinner from "./components/horarios/CombinacaoSpinner";
 import Announcements from "~/components/announcements/Announcements";
 import UndoToast from "~/components/materias/UndoToast";
 import LostCombinacaoToast from "~/components/horarios/LostCombinacaoToast";
+import PickToast, { announcePick } from "~/components/search/PickToast";
 import { WITH_SHEET } from "~/components/sheet/Sheet";
 import { isTouch } from "~/lib/media";
 
@@ -88,6 +89,7 @@ export default function App() {
         try {
             // On a touch screen the turmas open over the search, so they wait for a tap on the matéria.
             addMateria(parsedMateria, !isTouch());
+            if (isTouch()) announcePick(parsedMateria.id, true);
             track("materia_adicionada", {
                 materias_no_plano: materias.length,
                 departamento: parsedMateria.id.slice(0, 3),
@@ -153,7 +155,10 @@ export default function App() {
                                 name: disciplinaNome(disciplina, campusData()?.cursos ?? {}),
                             })}
                             picked={(disciplina) => materias.some((materia) => materia.id === disciplina[0])}
-                            onRemove={(disciplina) => removeMateria(disciplina[0])}
+                            onRemove={(disciplina) => {
+                                removeMateria(disciplina[0]);
+                                announcePick(disciplina[0], false);
+                            }}
                         />
                         <Show when={!isTouch()}>
                             <Materias class="mt-6 max-sm:mt-4" />
@@ -180,6 +185,7 @@ export default function App() {
             {/* Outside the page, whose `translate` would become what the toast is fixed to */}
             <UndoToast />
             <LostCombinacaoToast />
+            <PickToast />
             <Announcements />
         </>
     );
