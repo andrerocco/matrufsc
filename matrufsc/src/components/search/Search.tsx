@@ -312,9 +312,8 @@ export default function Search<T>(props: {
                 handleShowMore();
                 return;
             }
-            // The sheet shows no keyboard cursor, so Enter must not remove a row picked before.
             const row = rows()[focusedIndex()];
-            if (row && !picked(row)) select(row);
+            if (row) (isTouch() ? pickAndClose : select)(row);
         } else if (e.key == "Escape") {
             e.preventDefault();
             const next = restoreChip(line()) ?? escapeChip(line());
@@ -322,6 +321,7 @@ export default function Search<T>(props: {
                 apply(next);
                 return;
             }
+            if (isTouch()) return closeSheet();
             close();
             lineRef?.blur();
         } else if (
@@ -661,20 +661,22 @@ function SheetItem(props: RowView & { picked: boolean; onToggle?: () => void; on
             onMouseDown={keepFocus}
         >
             <Show when={props.onToggle}>
-                {(onToggle) => (
-                    <label class="flex w-[44px] shrink-0 cursor-pointer justify-center pt-[8.75px]">
-                        <input
-                            type="checkbox"
-                            checked={props.picked}
-                            onChange={(event) => {
-                                onToggle()();
-                                // A pick the plano refused leaves the box as it was.
-                                event.currentTarget.checked = props.picked;
-                            }}
-                            class="size-[15px] cursor-pointer accent-blue-600"
-                        />
-                    </label>
-                )}
+                {/* Not a <label>: Chrome focuses a label's checkbox on a tap, and the keyboard goes down with the line */}
+                <div
+                    role="checkbox"
+                    aria-checked={props.picked}
+                    aria-label={props.code}
+                    class="flex w-[44px] shrink-0 cursor-pointer justify-center pt-[8.75px]"
+                    onClick={() => props.onToggle?.()}
+                >
+                    <input
+                        type="checkbox"
+                        checked={props.picked}
+                        tabindex="-1"
+                        aria-hidden="true"
+                        class="pointer-events-none size-[15px] accent-blue-600"
+                    />
+                </div>
             </Show>
             <div
                 class={clsx(
