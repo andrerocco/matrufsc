@@ -629,8 +629,7 @@ function SearchItem(
         >
             <p class="min-w-0 truncate">
                 {props.code && `${props.code} - `}
-                {props.text}
-                {props.detail && ` ${props.detail}`}
+                {props.detail ? `${props.text} ${props.detail}` : props.text}
                 {props.prefix}
                 <Show when={props.value}>
                     <span class={VALUE_CLASS}>{props.value}</span>
