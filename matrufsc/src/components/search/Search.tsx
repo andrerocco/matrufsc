@@ -535,12 +535,23 @@ export default function Search<T>(props: {
                     </div>
                 }
             >
-                <div class="flex min-h-0 flex-1 flex-col px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+                <div
+                    ref={listRef}
+                    class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+                    onScroll={loadMore}
+                >
                     <Show when={rowsShown().length > 0} fallback={<SheetEmptyMessage segments={segments()} />}>
+                        {/* The box scrolls whole, so it closes only at the list's end. This lid keeps its top edge at
+                            the top as the rows pass under, the spread filling the corners outside the curve. */}
+                        <div class="pointer-events-none sticky top-0 z-10 -mb-[5px] h-[5px] shrink-0 overflow-hidden">
+                            <div class="h-4 rounded-t-md border border-neutral-400 shadow-[0_0_0_6px_var(--color-neutral-100)]" />
+                        </div>
                         <div
-                            ref={listRef}
-                            class="min-h-0 overflow-y-auto overscroll-contain rounded-md border border-neutral-400 bg-white"
-                            onScroll={loadMore}
+                            class={clsx(
+                                "shrink-0 overflow-hidden rounded-md border border-neutral-400 bg-white",
+                                // More rows load as it nears the end, so until the last of them it stays open
+                                displayShowMore() && "rounded-b-none border-b-0",
+                            )}
                         >
                             <Index each={rowsShown()}>
                                 {(row) => (
