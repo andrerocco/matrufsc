@@ -94,6 +94,8 @@ export default function Search<T>(props: {
             setSegments(next);
             setShownAmount(props.limit);
             setFocusedIndex(0);
+            // A sheet reopened partway down keeps its place, but a new search starts at its first results.
+            if (isTouch() && listRef) listRef.scrollTop = 0;
         });
 
     const draw = (next: Segment[]) => {
@@ -299,10 +301,11 @@ export default function Search<T>(props: {
     const handleKeyDown = (e: KeyboardEvent) => {
         if (e.isComposing) return;
         if (e.key == "ArrowUp") {
-            setFocusedIndex((prev) => (prev - 1 + totalShownAmount()) % totalShownAmount());
+            // The sheet shows no cursor, so Enter would pick a row nobody saw it move to.
+            if (!isTouch()) setFocusedIndex((prev) => (prev - 1 + totalShownAmount()) % totalShownAmount());
             e.preventDefault();
         } else if (e.key == "ArrowDown") {
-            setFocusedIndex((prev) => (prev + 1) % totalShownAmount());
+            if (!isTouch()) setFocusedIndex((prev) => (prev + 1) % totalShownAmount());
             e.preventDefault();
         } else if (e.key == "Enter") {
             e.preventDefault();
@@ -676,7 +679,7 @@ function SheetItem(props: RowView & { picked: boolean; onToggle?: () => void; on
                 <div
                     role="checkbox"
                     aria-checked={props.picked}
-                    aria-label={props.code}
+                    aria-label={`${props.code} ${props.text}`}
                     class="flex w-[44px] shrink-0 cursor-pointer justify-center pt-[8.75px]"
                     onClick={() => props.onToggle?.()}
                 >
