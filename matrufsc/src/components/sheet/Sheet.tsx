@@ -29,8 +29,6 @@ export default function Sheet(props: {
     trapFocus?: boolean;
     // Leaves what stands behind the sheet as it is, instead of dimming it.
     bare?: boolean;
-    // Its content ends in white, like a list, rather than in the sheet's grey.
-    whiteFoot?: boolean;
     header?: JSX.Element;
     children: JSX.Element;
     ref?: (handle: SheetHandle) => void;
@@ -121,10 +119,7 @@ export default function Sheet(props: {
                                     for a moment as the keyboard closes, the room it leaves before the sheet grows. */}
                             <div
                                 aria-hidden="true"
-                                class={clsx(
-                                    "absolute -inset-x-px top-full h-lvh border-x border-neutral-400",
-                                    props.whiteFoot ? "bg-white" : "bg-neutral-100",
-                                )}
+                                class="absolute -inset-x-px top-full h-lvh border-x border-neutral-400 bg-neutral-100"
                             />
                         </Drawer.Content>
                     </Drawer.Portal>
