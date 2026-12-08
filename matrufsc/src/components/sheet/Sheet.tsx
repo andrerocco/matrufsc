@@ -1,10 +1,11 @@
 import Drawer from "@corvu/drawer";
 import clsx from "clsx";
-import { createEffect, createSignal, onCleanup, type JSX } from "solid-js";
+import { createEffect, createSignal, on, onCleanup, type JSX } from "solid-js";
 import { closeLayer, openLayer } from "./layerHistory";
 import { viewport } from "~/lib/media";
 
 const TOP_GAP = 12;
+const LOWERED_BY = 48;
 // How far a flick carries the sheet, in ms of its release speed.
 const MOMENTUM_MS = 250;
 // Only while the library animates: a transition at other times also animates its first measurement, and drags.
@@ -29,6 +30,8 @@ export default function Sheet(props: {
     trapFocus?: boolean;
     // Leaves what stands behind the sheet as it is, instead of dimming it.
     bare?: boolean;
+    // Rests a little below full height, for the page above it to tell that it can be pulled down.
+    lowered?: boolean;
     header?: JSX.Element;
     children: JSX.Element;
     ref?: (handle: SheetHandle) => void;
@@ -45,14 +48,25 @@ export default function Sheet(props: {
     });
 
     const height = () => viewport().height - TOP_GAP;
-    const restPoint = (): 1 | `${number}px` => (props.rest ? `${props.rest}px` : 1);
+    const rest = () => (props.lowered ? height() - LOWERED_BY : props.rest);
+    const restPoint = (): 1 | `${number}px` => {
+        const px = rest();
+        return px ? `${px}px` : 1;
+    };
+    createEffect(
+        on(
+            () => props.lowered,
+            (lowered) => lowered && snap() === "full" && setSnap("rest"),
+            { defer: true },
+        ),
+    );
     let position: { translate: number } | undefined;
 
     return (
         <Drawer
             open={props.open}
             onOpenChange={(open) => !open && props.onClose()}
-            snapPoints={props.rest ? [0, restPoint(), 1] : [0, 1]}
+            snapPoints={rest() ? [0, restPoint(), 1] : [0, 1]}
             defaultSnapPoint={restPoint()}
             activeSnapPoint={snap() === "closed" ? 0 : snap() === "rest" ? restPoint() : 1}
             onActiveSnapPointChange={(point) => setSnap(point === 0 ? "closed" : point === 1 ? "full" : "rest")}
@@ -71,7 +85,7 @@ export default function Sheet(props: {
         >
             {(drawer) => {
                 position = drawer;
-                const shown = () => Math.min(1, (height() * drawer.openPercentage) / (props.rest ?? height()));
+                const shown = () => Math.min(1, (height() * drawer.openPercentage) / (rest() ?? height()));
                 const visible = () => props.open || drawer.isTransitioning;
 
                 return (
@@ -110,7 +124,7 @@ export default function Sheet(props: {
                                 <div
                                     class="shrink-0"
                                     style={{
-                                        height: `${Math.min(drawer.translate, height() - (props.rest ?? height()))}px`,
+                                        height: `${Math.min(drawer.translate, height() - (rest() ?? height()))}px`,
                                     }}
                                 />
                             </div>
