@@ -69,6 +69,9 @@ export default function Search<T>(props: {
     let rendered: Segment[] = EMPTY.segments;
 
     const [open, setOpen] = createSignal(false);
+    // Only a blur lowers it. Android's Back hides the keyboard without one, but reading that off the viewport misfires
+    // where the keyboard resizes the whole page, as in-app browsers do.
+    const [lowered, setLowered] = createSignal(false);
     const [focusedIndex, setFocusedIndex] = createSignal(0);
     const [segments, setSegments] = createSignal<Segment[]>(EMPTY.segments);
     const [caret, setCaret] = createSignal(EMPTY.caret);
@@ -134,6 +137,7 @@ export default function Search<T>(props: {
 
     const closeSheet = () => {
         setOpen(false);
+        setLowered(false);
         lineRef?.blur();
         props.onSheetClose?.();
     };
@@ -415,9 +419,13 @@ export default function Search<T>(props: {
                     composing = false;
                     readBack();
                 }}
-                onFocus={() => setOpen(true)}
+                onFocus={() => {
+                    setOpen(true);
+                    setLowered(false);
+                }}
                 onBlur={() => {
                     enterHeld = false;
+                    if (open()) setLowered(true);
                 }}
                 class={clsx(
                     "min-w-0 flex-1 overflow-x-auto overflow-y-hidden whitespace-pre outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
@@ -515,6 +523,7 @@ export default function Search<T>(props: {
                 onClose={closeSheet}
                 label="Pesquisar disciplina"
                 keepMounted
+                lowered={lowered()}
                 trapFocus={false}
                 header={
                     <div class="px-3 pt-[19.5px] pb-2">
