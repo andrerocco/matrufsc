@@ -122,8 +122,8 @@ export default function Search<T>(props: {
         enterHeld = false;
     };
 
-    // The line takes focus inside the tap, or iOS keeps the keyboard down. It opens on the search left behind,
-    // which a tap on a row closes midway.
+    // The line takes focus inside the tap, or iOS keeps the keyboard down. It keeps the last search: a tap on a
+    // row closes the sheet midway.
     const openSheet = () => {
         setOpen(true);
         focusLine();
@@ -151,7 +151,6 @@ export default function Search<T>(props: {
         focusLine();
     };
 
-    // The checkbox picks one of several and keeps the sheet; the row itself picks the one and shows the grid.
     const pickAndClose = (row: SearchRow<T>) => {
         if (row.kind !== "item") return select(row);
         if (!props.picked(row.item)) props.onSelect(row.item);
@@ -473,7 +472,12 @@ export default function Search<T>(props: {
                     </Index>
 
                     <Show when={rows().length === 0}>
-                        <SearchEmptyItem message={emptyMessage(segments())} />
+                        <SearchEmptyItem
+                            message={
+                                missWithChips(segments()) ??
+                                "Nenhuma disciplina encontrada. Para filtrar, digite curso:, professor: ou departamento:"
+                            }
+                        />
                     </Show>
 
                     <Show when={displayShowMore()}>
@@ -533,7 +537,6 @@ export default function Search<T>(props: {
             >
                 <div class="flex min-h-0 flex-1 flex-col px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
                     <Show when={rowsShown().length > 0} fallback={<SheetEmptyMessage segments={segments()} />}>
-                        {/* The box stays put and the rows scroll inside it */}
                         <div
                             ref={listRef}
                             class="min-h-0 overflow-y-auto overscroll-contain rounded-md border border-neutral-400 bg-white"
@@ -563,26 +566,30 @@ const EMPTY_BY_KEY: Record<TokenKey, string> = {
     departamento: "Nenhum departamento encontrado",
 };
 
-// With chips on the line a miss may be theirs, so the message says so; with none, it names the filters.
-function emptyMessage(segments: Segment[]): string {
+// With chips on the line a miss may be theirs, so the message says so. Without them, the filters are named instead.
+function missWithChips(segments: Segment[]): string | undefined {
     const key = editingAt(segments)?.segment.key;
     const narrowed = TOKEN_KEYS.some((other) => other !== key && selectedValues(segments, other).length > 0);
     if (key) return `${EMPTY_BY_KEY[key]}${narrowed ? " com os outros filtros" : ""}.`;
     if (narrowed) return "Nenhuma disciplina encontrada com esses filtros.";
-    return "Nenhuma disciplina encontrada. Para filtrar, digite curso:, professor: ou departamento:";
 }
 
-// The sheet puts the filters apart from the miss, each marked as typed.
 function SheetEmptyMessage(props: { segments: Segment[] }) {
-    const namesFilters = () => emptyMessage(props.segments) === emptyMessage(EMPTY.segments);
     return (
         <div class="flex flex-1 flex-col items-center justify-center gap-3 text-center text-neutral-500">
-            <Show when={namesFilters()} fallback={<p>{emptyMessage(props.segments)}</p>}>
-                <p>Nenhuma disciplina encontrada.</p>
-                <p class="text-balance">
-                    Para filtrar, digite <FilterKey>curso:</FilterKey>, <FilterKey>professor:</FilterKey> ou{" "}
-                    <FilterKey>departamento:</FilterKey>
-                </p>
+            <Show
+                when={missWithChips(props.segments)}
+                fallback={
+                    <>
+                        <p>Nenhuma disciplina encontrada.</p>
+                        <p class="text-balance">
+                            Para filtrar, digite <FilterKey>curso:</FilterKey>, <FilterKey>professor:</FilterKey> ou{" "}
+                            <FilterKey>departamento:</FilterKey>
+                        </p>
+                    </>
+                }
+            >
+                {(miss) => <p>{miss()}</p>}
             </Show>
         </div>
     );
@@ -646,7 +653,6 @@ function SheetItem(props: RowView & { picked: boolean; onToggle?: () => void; on
     return (
         <div
             class={clsx(
-                // A picked row draws its own line over the divider above; at the box's ends, the box's line stays.
                 "flex min-h-[44px] not-last:border-b",
                 props.picked
                     ? "border-blue-600 bg-blue-50 text-blue-700 not-first:-mt-px not-first:border-t"

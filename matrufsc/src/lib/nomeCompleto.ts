@@ -9,10 +9,7 @@ function nomePartes(nome: string, turmas: { curso: string; status: string | null
     return { nome: `${nome}${status && shared ? ` [${status}]` : ""}`, curso: `*${curso}` };
 }
 
-function nomeCompleto(nome: string, turmas: { curso: string; status: string | null }[]): string {
-    const partes = nomePartes(nome, turmas);
-    return `${partes.nome} ${partes.curso}`;
-}
+const nomeCompleto = (partes: { nome: string; curso: string }) => `${partes.nome} ${partes.curso}`;
 
 export function disciplinaPartes([, nome, turmas]: JSONDisciplina, cursos: JSONCursos) {
     return nomePartes(
@@ -22,13 +19,14 @@ export function disciplinaPartes([, nome, turmas]: JSONDisciplina, cursos: JSONC
 }
 
 export function disciplinaNome(disciplina: JSONDisciplina, cursos: JSONCursos): string {
-    const partes = disciplinaPartes(disciplina, cursos);
-    return `${partes.nome} ${partes.curso}`;
+    return nomeCompleto(disciplinaPartes(disciplina, cursos));
 }
 
 export function materiaNome(materia: Materia): string {
     return nomeCompleto(
-        materia.nome,
-        materia.turmas.map((turma) => ({ curso: turma.curso.nome, status: turma.status })),
+        nomePartes(
+            materia.nome,
+            materia.turmas.map((turma) => ({ curso: turma.curso.nome, status: turma.status })),
+        ),
     );
 }
