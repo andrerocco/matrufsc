@@ -1,7 +1,7 @@
 import { For, onCleanup, Show } from "solid-js";
 import GripVertical from "lucide-solid/icons/grip-vertical";
 import { usePlano } from "~/context/plano/Plano.store";
-import { materiaNome } from "~/lib/nomeCompleto";
+import { formatMateriaLabel } from "~/lib/disciplinaLabel";
 import { dragRow } from "./dragRow";
 import { getPlanoCreditos } from "./Materias";
 import { swipeRows } from "./swipeRows";
@@ -61,7 +61,7 @@ export default function MateriasList() {
                                 </label>
                                 <p class="min-w-0 flex-1 self-center py-1.5 break-words">
                                     <span class="mr-[1ch]">{materia.id}</span>
-                                    {materiaNome(materia)}
+                                    {formatMateriaLabel(materia)}
                                 </p>
                                 <button
                                     type="button"

@@ -1,5 +1,5 @@
 import type { JSONCampus, JSONDisciplina, JSONTurma } from "~/data/schema";
-import { disciplinaNome } from "~/lib/nomeCompleto";
+import { formatDisciplinaLabel } from "~/lib/disciplinaLabel";
 import { departamentoOf, searchEntries, suggestEntries, type Catalogo, type Entry } from "./catalogo";
 import { normalize } from "./normalize";
 import {
@@ -28,7 +28,7 @@ export function indexDisciplinas(campus?: Pick<JSONCampus, "cursos" | "disciplin
             disciplina,
             codigo,
             nome: normalize(nome),
-            texto: normalize(disciplinaNome(disciplina, campus.cursos)),
+            texto: normalize(formatDisciplinaLabel(disciplina, campus.cursos)),
         };
     });
 }

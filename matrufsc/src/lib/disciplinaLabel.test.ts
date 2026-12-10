@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert";
-import { disciplinaNome, materiaNome } from "./nomeCompleto";
+import { formatDisciplinaLabel, formatMateriaLabel } from "./disciplinaLabel";
 import { getDisciplinaFromJSON } from "~/data/parse";
 import type { JSONDisciplina, JSONTurma } from "~/data/schema";
 
@@ -20,22 +20,25 @@ const turma = (id: string, curso: number, status: string | null = null): JSONTur
     status,
 ];
 
-const nomes = (turmas: JSONTurma[]) => {
+const labels = (turmas: JSONTurma[]) => {
     const disciplina: JSONDisciplina = ["MTM3110", "Cálculo 1", turmas];
-    return [disciplinaNome(disciplina, CURSOS), materiaNome(getDisciplinaFromJSON(disciplina, "FLO", "20271", CURSOS))];
+    return [
+        formatDisciplinaLabel(disciplina, CURSOS),
+        formatMateriaLabel(getDisciplinaFromJSON(disciplina, "FLO", "20271", CURSOS)),
+    ];
 };
 
-describe("nome completo", () => {
+describe("disciplina labels", () => {
     test("the first turma's curso goes after the name, as the CAGR names it", () => {
-        const nome = "Cálculo 1 *ENGENHARIA NAVAL [Campus Joinville]";
-        assert.deepStrictEqual(nomes([turma("01606", 606), turma("01208", 208)]), [nome, nome]);
+        const label = "Cálculo 1 *ENGENHARIA NAVAL [Campus Joinville]";
+        assert.deepStrictEqual(labels([turma("01606", 606), turma("01208", 208)]), [label, label]);
     });
 
     test("the status every turma shares goes before the curso, and a status of only some turmas stays off", () => {
-        const cancelada = "Cálculo 1 [Cancelada] *CIÊNCIAS DA COMPUTAÇÃO";
-        assert.deepStrictEqual(nomes([turma("01208", 208, "Cancelada")]), [cancelada, cancelada]);
+        const cancelled = "Cálculo 1 [Cancelada] *CIÊNCIAS DA COMPUTAÇÃO";
+        assert.deepStrictEqual(labels([turma("01208", 208, "Cancelada")]), [cancelled, cancelled]);
         assert.deepStrictEqual(
-            nomes([turma("01208", 208, "Cancelada"), turma("02208", 208)])[0],
+            labels([turma("01208", 208, "Cancelada"), turma("02208", 208)])[0],
             "Cálculo 1 *CIÊNCIAS DA COMPUTAÇÃO",
         );
     });
