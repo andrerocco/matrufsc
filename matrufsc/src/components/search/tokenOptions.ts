@@ -15,7 +15,7 @@ const EMPTY_TOKEN_OPTIONS: TokenOptions = { curso: [], professor: [], departamen
 // Every disciplina code is three letters, which name the departamento, followed by digits.
 export const departamentoOf = (codigo: string) => codigo.slice(0, 3);
 
-const entry = (id: string, nome: string): TokenOption => ({ id, nome, words: normalizeWords(nome) });
+const tokenOption = (id: string, nome: string): TokenOption => ({ id, nome, words: normalizeWords(nome) });
 const byName = (a: TokenOption, b: TokenOption) => a.nome.localeCompare(b.nome, "pt-BR");
 
 export function buildTokenOptions(campus?: Pick<JSONCampus, "cursos" | "disciplinas">): TokenOptions {
@@ -28,23 +28,23 @@ export function buildTokenOptions(campus?: Pick<JSONCampus, "cursos" | "discipli
     }
     return {
         curso: Object.entries(campus.cursos)
-            .map(([id, nome]) => entry(id, nome))
+            .map(([id, nome]) => tokenOption(id, nome))
             .sort(byName),
-        professor: [...professores].map((nome) => entry(nome, nome)).sort(byName),
-        departamento: [...departamentos].sort().map((code) => entry(code, code)),
+        professor: [...professores].map((nome) => tokenOption(nome, nome)).sort(byName),
+        departamento: [...departamentos].sort().map((code) => tokenOption(code, code)),
     };
 }
 
-export function searchEntries(query: string, entries: TokenOption[]): TokenOption[] {
+export function searchTokenOptions(query: string, options: TokenOption[]): TokenOption[] {
     const words = normalizeWords(query);
-    if (words.length === 0) return entries;
-    return entries.filter((e) => words.every((w) => e.words.some((ew) => ew.startsWith(w))));
+    if (words.length === 0) return options;
+    return options.filter((e) => words.every((w) => e.words.some((ew) => ew.startsWith(w))));
 }
 
 const SUGGESTION_MIN_CHARS = 3;
 
-export function suggestEntries(query: string, entries: TokenOption[]): TokenOption[] {
+export function suggestTokenOptions(query: string, options: TokenOption[]): TokenOption[] {
     const words = normalizeWords(query);
     if (words.join("").length < SUGGESTION_MIN_CHARS) return [];
-    return entries.filter((e) => words.length <= e.words.length && words.every((w, i) => e.words[i].startsWith(w)));
+    return options.filter((e) => words.length <= e.words.length && words.every((w, i) => e.words[i].startsWith(w)));
 }

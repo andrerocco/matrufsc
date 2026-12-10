@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert";
-import { buildTokenOptions, searchEntries, suggestEntries } from "./tokenOptions";
+import { buildTokenOptions, searchTokenOptions, suggestTokenOptions } from "./tokenOptions";
 import type { JSONTurma } from "~/data/schema";
 
 const turma = (professores: string[]): JSONTurma => ["01208", 72, 40, 10, 0, 30, 0, [], professores, 208, null];
@@ -36,18 +36,18 @@ describe("token options", () => {
     });
 
     test("a value is found by the start of any of its words, in any order, without accents", () => {
-        assert.deepStrictEqual(names(searchEntries("comp cien", tokenOptions.curso)), ["CIÊNCIAS DA COMPUTAÇÃO"]);
-        assert.deepStrictEqual(names(searchEntries("lucia", tokenOptions.professor)), ["Ana Lúcia"]);
-        assert.deepStrictEqual(searchEntries("putacao", tokenOptions.curso), []);
-        assert.strictEqual(searchEntries(" ", tokenOptions.curso), tokenOptions.curso);
+        assert.deepStrictEqual(names(searchTokenOptions("comp cien", tokenOptions.curso)), ["CIÊNCIAS DA COMPUTAÇÃO"]);
+        assert.deepStrictEqual(names(searchTokenOptions("lucia", tokenOptions.professor)), ["Ana Lúcia"]);
+        assert.deepStrictEqual(searchTokenOptions("putacao", tokenOptions.curso), []);
+        assert.strictEqual(searchTokenOptions(" ", tokenOptions.curso), tokenOptions.curso);
     });
 
     test("a suggestion follows the name word by word from its start, from three characters on", () => {
-        assert.deepStrictEqual(names(suggestEntries("ciencias da comp", tokenOptions.curso)), [
+        assert.deepStrictEqual(names(suggestTokenOptions("ciencias da comp", tokenOptions.curso)), [
             "CIÊNCIAS DA COMPUTAÇÃO",
         ]);
-        assert.deepStrictEqual(suggestEntries("computacao", tokenOptions.curso), []);
-        assert.deepStrictEqual(suggestEntries("ci", tokenOptions.curso), []);
-        assert.deepStrictEqual(suggestEntries("ciencias da computacao e mais", tokenOptions.curso), []);
+        assert.deepStrictEqual(suggestTokenOptions("computacao", tokenOptions.curso), []);
+        assert.deepStrictEqual(suggestTokenOptions("ci", tokenOptions.curso), []);
+        assert.deepStrictEqual(suggestTokenOptions("ciencias da computacao e mais", tokenOptions.curso), []);
     });
 });

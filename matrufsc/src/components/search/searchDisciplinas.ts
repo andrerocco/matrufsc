@@ -1,6 +1,12 @@
 import type { JSONCampus, JSONDisciplina, JSONTurma } from "~/data/schema";
 import { formatDisciplinaLabel } from "~/lib/disciplinaLabel";
-import { departamentoOf, searchEntries, suggestEntries, type TokenOptions, type TokenOption } from "./tokenOptions";
+import {
+    departamentoOf,
+    searchTokenOptions,
+    suggestTokenOptions,
+    type TokenOptions,
+    type TokenOption,
+} from "./tokenOptions";
 import { normalize } from "./normalize";
 import {
     TOKEN_KEYS,
@@ -175,10 +181,10 @@ function suggestions(
         );
     const code = normalize(query);
     return [
-        ...offer("curso", (entries) => suggestEntries(query, entries)),
+        ...offer("curso", (entries) => suggestTokenOptions(query, entries)),
         ...offer("departamento", (entries) => entries.filter((e) => e.id === code)),
         ...(query.trim() && (noItems || query.trim().includes(" "))
-            ? offer("professor", (entries) => searchEntries(query, entries))
+            ? offer("professor", (entries) => searchTokenOptions(query, entries))
             : []),
     ].slice(0, MAX_SUGGESTIONS);
 }
@@ -193,7 +199,7 @@ export function searchRows(
     if (editing) {
         return tokenRows(
             editing.key,
-            searchEntries(editing.value, candidates(editing.key, tokenOptions, index, filters)),
+            searchTokenOptions(editing.value, candidates(editing.key, tokenOptions, index, filters)),
         );
     }
 
