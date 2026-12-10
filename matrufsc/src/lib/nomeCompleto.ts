@@ -1,8 +1,7 @@
 import type { JSONCursos, JSONDisciplina } from "~/data/schema";
 import type { Materia } from "~/data/types";
 
-// The CAGR prints a disciplina as "Nome [Status] *CURSO", read off its first turma, and the name keeps that
-// turma's curso, as users always read it. The status goes on the name only when every turma shares it.
+// CAGR labels use the first turma's curso, even when the disciplina has turmas from several cursos.
 function nomePartes(nome: string, turmas: { curso: string; status: string | null }[]) {
     const [{ curso, status }] = turmas;
     const shared = turmas.every((turma) => turma.status === status);

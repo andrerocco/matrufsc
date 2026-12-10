@@ -46,7 +46,6 @@ import {
 
 export default function Search<T>(props: {
     onSelect: (item: T) => void;
-    // In the sheet an item already picked is marked, and its checkbox removes it.
     picked: (item: T) => boolean;
     onRemove: (item: T) => void;
     onSheetOpen?: () => void;
@@ -64,8 +63,7 @@ export default function Search<T>(props: {
     let componentRef: HTMLDivElement | undefined;
     let enterHeld = false;
     let composing = false;
-    // What the line was last drawn from: a composition changes the segments without redrawing, and the DOM
-    // keeps pointing at these by chip index.
+    // Composition updates the model before the DOM is redrawn; chip indices still refer to this snapshot.
     let rendered: Segment[] = EMPTY.segments;
 
     const [open, setOpen] = createSignal(false);
@@ -94,7 +92,6 @@ export default function Search<T>(props: {
             setSegments(next);
             setShownAmount(props.limit);
             setFocusedIndex(0);
-            // A sheet reopened partway down keeps its place, but a new search starts at its first results.
             if (isTouch() && listRef) listRef.scrollTop = 0;
         });
 
@@ -124,8 +121,7 @@ export default function Search<T>(props: {
         enterHeld = false;
     };
 
-    // The line takes focus inside the tap, or iOS keeps the keyboard down. It keeps the last search: a tap on a
-    // row closes the sheet midway.
+    // iOS opens the keyboard only if focus is taken synchronously inside the tap handler.
     const openSheet = () => {
         setOpen(true);
         focusLine();
@@ -138,7 +134,7 @@ export default function Search<T>(props: {
         props.onSheetClose?.();
     };
 
-    // A sheet that mounts already open stays out of sight while it holds the page.
+    // Corvu hides a sheet mounted already open while still locking page scroll.
     createEffect(on(isTouch, () => setOpen(false), { defer: true }));
 
     const picked = (row: SearchRow<T>) => isTouch() && row.kind === "item" && props.picked(row.item);
@@ -165,10 +161,7 @@ export default function Search<T>(props: {
         return [Math.min(...positions), Math.max(...positions)];
     };
 
-    // The browser never edits the line itself: each intent becomes a model transition and the line is drawn
-    // again from the model, so chips stay atomic and the caret lands where the model says. Composition (dead
-    // keys, mobile keyboards) cannot be intercepted, so it runs natively: it is read on every input, for the
-    // list to follow it, and drawn again from the model when it ends.
+    // IME composition must edit the DOM natively; redrawing before it ends interrupts the keyboard.
     const handleBeforeInput = (e: InputEvent) => {
         if (!lineRef || composing || e.isComposing || e.inputType.includes("Composition")) return;
         e.preventDefault();
@@ -228,8 +221,6 @@ export default function Search<T>(props: {
         else if (lineRef) changeSegments(readLine(lineRef, rendered, []).segments);
     };
 
-    // A chip the caret leaves closes as the value its text names exactly, the one it was reopened from
-    // first; with no such value its literal text is handed back, like Escape.
     const resolveLeaving = (open: EditingChip): TokenValue | undefined => {
         const value = normalize(open.value);
         if (!value) return undefined;
@@ -255,16 +246,12 @@ export default function Search<T>(props: {
             return;
         }
         if (position !== caret()) setCaret(position);
-        // A click just before the open chip leaves the browser's caret outside it, where a composition would land;
-        // it goes inside, where the model already has it.
+        // At a chip's left edge, the browser may place the caret outside it; IME input would then miss the chip.
         if (open && document.getSelection()?.isCollapsed && !lineRef.childNodes[open.index]?.contains(points[1].node)) {
             placeCaret(lineRef, segments(), position);
         }
     };
 
-    // A click on a closed chip reopens it, the way Backspace after it does, with the caret where the click landed
-    // in its name, or at the start of the name for a click on its key; a click on an open chip's key puts the caret
-    // at the start of its value. A chip open elsewhere is left first.
     const handleMouseDown = (e: MouseEvent) => {
         if (!lineRef || props.disabled || e.button !== 0 || e.shiftKey) return;
         const chipEl = (e.target as Element).closest<HTMLElement>("[data-chip]");
@@ -287,11 +274,10 @@ export default function Search<T>(props: {
         focusLine();
     };
 
-    // The line is drawn as it mounts, which a change of layout makes it do again.
     const setLine = (element: HTMLDivElement) => {
         lineRef = element;
         renderLine(element, rendered);
-        // Android keyboards then offer no suggestions; Solid types `autocomplete` for form fields only.
+        // Disabling autocomplete suppresses Android keyboard suggestions.
         element.setAttribute("autocomplete", "off");
     };
 
@@ -301,7 +287,6 @@ export default function Search<T>(props: {
     const handleKeyDown = (e: KeyboardEvent) => {
         if (e.isComposing) return;
         if (e.key == "ArrowUp") {
-            // The sheet shows no cursor, so Enter would pick a row nobody saw it move to.
             if (!isTouch()) setFocusedIndex((prev) => (prev - 1 + totalShownAmount()) % totalShownAmount());
             e.preventDefault();
         } else if (e.key == "ArrowDown") {
@@ -353,7 +338,6 @@ export default function Search<T>(props: {
         setFocusedIndex(totalShownAmount() - 1);
     };
 
-    // The sheet's list grows as it scrolls instead of offering "Carregar mais".
     const loadMore = () => {
         if (!listRef || !isTouch() || !open() || !displayShowMore()) return;
         if (listRef.scrollTop + listRef.clientHeight >= listRef.scrollHeight - 100) {
@@ -362,7 +346,6 @@ export default function Search<T>(props: {
     };
     createEffect(on([rowsShown, viewport, open], loadMore));
 
-    // Keep the focused index valid when the rows change under it (e.g. campus data refresh)
     createEffect(
         on(
             rows,
@@ -382,7 +365,6 @@ export default function Search<T>(props: {
         ),
     );
 
-    // Scroll focused element into view
     createEffect(
         on(focusedIndex, () => {
             if (!listRef) return;
@@ -391,7 +373,6 @@ export default function Search<T>(props: {
         }),
     );
 
-    // A drag that starts on the empty line moves the sheet; with text in it, the drag is the caret's.
     const lineBox = (lineClass: string) => (
         <>
             <div
@@ -544,15 +525,12 @@ export default function Search<T>(props: {
                     onScroll={loadMore}
                 >
                     <Show when={rowsShown().length > 0} fallback={<SheetEmptyMessage segments={segments()} />}>
-                        {/* The box scrolls whole, so it closes only at the list's end. This lid keeps its top edge at
-                            the top as the rows pass under, the spread filling the corners outside the curve. */}
                         <div class="pointer-events-none sticky top-0 z-10 -mb-[5px] h-[5px] shrink-0 overflow-hidden">
                             <div class="h-4 rounded-t-md border border-neutral-400 shadow-[0_0_0_6px_var(--color-neutral-100)]" />
                         </div>
                         <div
                             class={clsx(
                                 "shrink-0 overflow-hidden rounded-md border border-neutral-400 bg-white",
-                                // More rows load as it nears the end, so until the last of them it stays open
                                 displayShowMore() && "rounded-b-none border-b-0",
                             )}
                         >
@@ -580,7 +558,6 @@ const EMPTY_BY_KEY: Record<TokenKey, string> = {
     departamento: "Nenhum departamento encontrado",
 };
 
-// With chips on the line a miss may be theirs, so the message says so. Without them, the filters are named instead.
 function missWithChips(segments: Segment[]): string | undefined {
     const key = editingAt(segments)?.segment.key;
     const narrowed = TOKEN_KEYS.some((other) => other !== key && selectedValues(segments, other).length > 0);
@@ -627,8 +604,6 @@ interface RowView {
     value?: string;
 }
 
-// A suggested filter reads like the chip it produces: the key as plain text and the value tinted, one blank
-// space for a key alone. While a chip is being edited the rows are its values alone.
 function rowView<T>(row: SearchRow<T>, editing: boolean, getLabel: (item: T) => Label): RowView {
     if (row.kind === "item") {
         const { code, name, detail } = getLabel(row.item);
@@ -660,7 +635,6 @@ function SearchItem(
     );
 }
 
-// A tap in the sheet leaves the line focused, and so the keyboard up.
 const keepFocus = (e: MouseEvent) => e.preventDefault();
 
 function SheetItem(props: RowView & { picked: boolean; onToggle?: () => void; onClick: () => void }) {
@@ -675,7 +649,7 @@ function SheetItem(props: RowView & { picked: boolean; onToggle?: () => void; on
             onMouseDown={keepFocus}
         >
             <Show when={props.onToggle}>
-                {/* Not a <label>: Chrome focuses a label's checkbox on a tap, and the keyboard goes down with the line */}
+                {/* Chrome forwards label taps to the input, blurring the search field and dismissing the keyboard. */}
                 <div
                     role="checkbox"
                     aria-checked={props.picked}
