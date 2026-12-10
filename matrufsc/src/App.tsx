@@ -24,6 +24,7 @@ import Horarios from "~/components/horarios/Horarios";
 import TouchStage from "~/components/horarios/TouchStage";
 import CombinacaoSpinner from "./components/horarios/CombinacaoSpinner";
 import Announcements from "~/components/announcements/Announcements";
+import PaletaSwitcher from "~/components/PaletaSwitcher";
 import UndoToast from "~/components/materias/UndoToast";
 import LostCombinacaoToast from "~/components/horarios/LostCombinacaoToast";
 import PickToast, { announcePick } from "~/components/search/PickToast";
@@ -195,6 +196,7 @@ export default function App() {
             <LostCombinacaoToast />
             <PickToast />
             <Announcements />
+            <PaletaSwitcher />
         </>
     );
 }
