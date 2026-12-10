@@ -1,6 +1,6 @@
 import type { JSONCampus, JSONDisciplina, JSONTurma } from "~/data/schema";
 import { formatDisciplinaLabel } from "~/lib/disciplinaLabel";
-import { departamentoOf, searchEntries, suggestEntries, type Catalogo, type Entry } from "./catalogo";
+import { departamentoOf, searchEntries, suggestEntries, type TokenOptions, type TokenOption } from "./tokenOptions";
 import { normalize } from "./normalize";
 import {
     TOKEN_KEYS,
@@ -131,15 +131,15 @@ function sortByFase(index: SearchEntry[], cursoIds: ReadonlySet<string>): Search
 }
 
 const itemRows = (data: JSONDisciplina[]): SearchRow<JSONDisciplina>[] => data.map((item) => ({ kind: "item", item }));
-const tokenRows = (key: TokenKey, entries: Entry[]): SearchRow<JSONDisciplina>[] =>
+const tokenRows = (key: TokenKey, entries: TokenOption[]): SearchRow<JSONDisciplina>[] =>
     entries.map(({ id, nome }) => ({ kind: "token", key, value: { id, nome } }));
 
 // While one key is being chosen, only the values the other keys' chips leave reachable are offered: the
 // professores of the chosen cursos, the cursos a chosen professor teaches, the departamentos of either.
 // Chips of the same key widen, so they never narrow their own list.
-function candidates(key: TokenKey, catalogo: Catalogo, index: SearchEntry[], filtro: Filtro): Entry[] {
+function candidates(key: TokenKey, tokenOptions: TokenOptions, index: SearchEntry[], filtro: Filtro): TokenOption[] {
     const others: Filtro = { ...filtro, [key]: new Set<string>() };
-    if (!isActive(others)) return catalogo[key];
+    if (!isActive(others)) return tokenOptions[key];
     const present = new Set<string>();
     for (const { disciplina } of filterDisciplinas(index, others)) {
         const [codigo, , turmas] = disciplina;
@@ -153,7 +153,7 @@ function candidates(key: TokenKey, catalogo: Catalogo, index: SearchEntry[], fil
             else for (const p of turma[8]) present.add(p);
         }
     }
-    return catalogo[key].filter((e) => present.has(e.id));
+    return tokenOptions[key].filter((e) => present.has(e.id));
 }
 
 const MAX_SUGGESTIONS = 3;
@@ -161,11 +161,17 @@ const MAX_SUGGESTIONS = 3;
 // A curso is suggested from the start of its name; a departamento only when the text is exactly its code,
 // since three letters also begin many disciplina codes; a professor from two words on, since one first name
 // would match dozens, or from one when no disciplina matches, as free text never searches professores.
-function suggestions(query: string, catalogo: Catalogo, index: SearchEntry[], filtro: Filtro, noItems: boolean) {
-    const offer = (key: TokenKey, pick: (entries: Entry[]) => Entry[]) =>
+function suggestions(
+    query: string,
+    tokenOptions: TokenOptions,
+    index: SearchEntry[],
+    filtro: Filtro,
+    noItems: boolean,
+) {
+    const offer = (key: TokenKey, pick: (entries: TokenOption[]) => TokenOption[]) =>
         tokenRows(
             key,
-            pick(candidates(key, catalogo, index, filtro)).filter((e) => !filtro[key].has(e.id)),
+            pick(candidates(key, tokenOptions, index, filtro)).filter((e) => !filtro[key].has(e.id)),
         );
     const code = normalize(query);
     return [
@@ -177,11 +183,18 @@ function suggestions(query: string, catalogo: Catalogo, index: SearchEntry[], fi
     ].slice(0, MAX_SUGGESTIONS);
 }
 
-export function searchRows(segments: Segment[], index: SearchEntry[], catalogo: Catalogo): SearchRow<JSONDisciplina>[] {
+export function searchRows(
+    segments: Segment[],
+    index: SearchEntry[],
+    tokenOptions: TokenOptions,
+): SearchRow<JSONDisciplina>[] {
     const editing = editingAt(segments)?.segment;
     const filtro = filtroOf(segments);
     if (editing) {
-        return tokenRows(editing.key, searchEntries(editing.value, candidates(editing.key, catalogo, index, filtro)));
+        return tokenRows(
+            editing.key,
+            searchEntries(editing.value, candidates(editing.key, tokenOptions, index, filtro)),
+        );
     }
 
     const query = queryText(segments);
@@ -197,7 +210,7 @@ export function searchRows(segments: Segment[], index: SearchEntry[], catalogo: 
     return [
         ...(key ? [{ kind: "key" as const, key }] : []),
         ...items.slice(0, lead),
-        ...suggestions(query, catalogo, index, filtro, items.length === 0),
+        ...suggestions(query, tokenOptions, index, filtro, items.length === 0),
         ...items.slice(lead),
     ];
 }

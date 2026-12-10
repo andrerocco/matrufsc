@@ -16,7 +16,7 @@ import Header from "~/components/header/Header";
 import Footer from "~/components/footer/Footer";
 import Search from "~/components/search/Search";
 import { indexDisciplinas, searchRows } from "~/components/search/searchDisciplinas";
-import { buildCatalogo } from "~/components/search/catalogo";
+import { buildTokenOptions } from "~/components/search/tokenOptions";
 import { getDisciplinaLabelParts } from "~/lib/disciplinaLabel";
 import Materias from "~/components/materias/Materias";
 import Turmas from "~/components/turmas/Turmas";
@@ -70,7 +70,7 @@ export default function App() {
         return { semester: semesterValue, campus: campusValue };
     }, campusDataQuery);
     const searchIndex = createMemo(() => indexDisciplinas(campusData()));
-    const catalogo = createMemo(() => buildCatalogo(campusData()));
+    const tokenOptions = createMemo(() => buildTokenOptions(campusData()));
 
     createEffect(() => {
         const options = knownSemesterOptions();
@@ -145,7 +145,7 @@ export default function App() {
                                 urlStateLoading() || ((semesterOptions.loading || campusData.loading) && !campusData())
                             }
                             limit={10}
-                            filter={(segments) => searchRows(segments, searchIndex(), catalogo())}
+                            filter={(segments) => searchRows(segments, searchIndex(), tokenOptions())}
                             filterScope={campus()}
                             onSelect={(disciplina) => {
                                 const data = campusData();

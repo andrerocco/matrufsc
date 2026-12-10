@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert";
-import { buildCatalogo } from "./catalogo";
+import { buildTokenOptions } from "./tokenOptions";
 import { indexDisciplinas, searchDisciplinas, searchRows } from "./searchDisciplinas";
 import { closedChip, editingChip, normalize, text, type SearchRow, type Segment } from "./searchLine";
 import type { JSONDisciplina, JSONTurma } from "~/data/schema";
@@ -35,7 +35,7 @@ const DISCIPLINAS: JSONDisciplina[] = [
 ];
 
 const index = indexDisciplinas({ cursos: CURSOS, disciplinas: DISCIPLINAS });
-const catalogo = buildCatalogo({ cursos: CURSOS, disciplinas: DISCIPLINAS });
+const tokenOptions = buildTokenOptions({ cursos: CURSOS, disciplinas: DISCIPLINAS });
 
 describe("searchDisciplinas", () => {
     const codes = (query: string, disciplinas = DISCIPLINAS) =>
@@ -96,9 +96,11 @@ describe("searchRows", () => {
     const label = (row: SearchRow<JSONDisciplina>) =>
         row.kind === "item" ? row.item[0] : row.kind === "key" ? `${row.key}:` : `${row.key}:${row.value.nome}`;
     const rows = (...parts: (string | Segment)[]) =>
-        searchRows(normalize(parts.map((part) => (typeof part === "string" ? text(part) : part))), index, catalogo).map(
-            label,
-        );
+        searchRows(
+            normalize(parts.map((part) => (typeof part === "string" ? text(part) : part))),
+            index,
+            tokenOptions,
+        ).map(label);
 
     test("without filters or text, every disciplina in the data order", () => {
         assert.deepStrictEqual(rows(), ["INE5417", "INE5404", "MTM3100", "INE5430", "INE5999", "FAR1001"]);
@@ -169,13 +171,13 @@ describe("searchRows", () => {
             cursos: CURSOS,
             disciplinas: [["INE5433", "Trabalho de Conclusão de Curso", [turma("08208", 208)]]],
         });
-        const tccRows = (query: string) => searchRows([text(query)], tcc, catalogo).map(label);
+        const tccRows = (query: string) => searchRows([text(query)], tcc, tokenOptions).map(label);
         assert.deepStrictEqual(tccRows("conclusao de curso"), ["INE5433"]);
         assert.deepStrictEqual(tccRows("curso"), ["curso:", "INE5433"]);
     });
 
     test("at most three suggestions", () => {
-        const engenharias = buildCatalogo({
+        const engenharias = buildTokenOptions({
             cursos: { "1": "ENGENHARIA A", "2": "ENGENHARIA B", "3": "ENGENHARIA C", "4": "ENGENHARIA D" },
             disciplinas: [],
         });
