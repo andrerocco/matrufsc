@@ -93,7 +93,7 @@ export function combinacoes(materias: Materia[]): {
             return a.sortJanelas - b.sortJanelas;
         }
         // Finally by weight (earlier classes are better)
-        return a.sortPeso - b.sortPeso;
+        return a.sortWeight - b.sortWeight;
     });
 
     return {
@@ -116,7 +116,7 @@ export function mergeEquivalentTurmas(turmas: Turma[]) {
             continue;
         }
 
-        const flatennedHorariosForTurma = turma.aulas //
+        const flattenedHorariosForTurma = turma.aulas //
             .map((aula) => {
                 const firstHorarioString = HORAS[aula.horarios[0]];
                 const lastHorarioString = HORAS[aula.horarios[aula.horarios.length - 1]];
@@ -125,11 +125,11 @@ export function mergeEquivalentTurmas(turmas: Turma[]) {
             .sort() // Ordena para garantir que a chave seja única
             .join("/"); // Junta cada bloco de aula em uma única string
 
-        if (!mergedTurmas[flatennedHorariosForTurma]) {
-            mergedTurmas[flatennedHorariosForTurma] = [];
+        if (!mergedTurmas[flattenedHorariosForTurma]) {
+            mergedTurmas[flattenedHorariosForTurma] = [];
         }
 
-        mergedTurmas[flatennedHorariosForTurma].push(turma);
+        mergedTurmas[flattenedHorariosForTurma].push(turma);
     }
 
     return mergedTurmas;
@@ -178,16 +178,16 @@ function mergeMasks(a: ScheduleMask, b: ScheduleMask): ScheduleMask {
  * Returns:
  * - sortDias: Number of days with classes (lower is better).
  * - sortJanelas: Total empty slots between first and last class per day (lower is better).
- * - sortPeso: Tie-breaker, sum of timeline indices (diaIndex * HORAS.length + slotIndex) for occupied slots; smaller is better (earlier classes).
+ * - sortWeight: Tie-breaker, sum of timeline indices (diaIndex * HORAS.length + slotIndex) for occupied slots; smaller is better (earlier classes).
  * Assumptions:
  * - dia_semana in [1,7] (1=Sunday, 7=Saturday).
  * - horarios are valid indices into HORAS.
  * - Combinations are conflict-free.
  */
-function calculateWeight(mask: ScheduleMask): { sortPeso: number; sortDias: number; sortJanelas: number } {
+function calculateWeight(mask: ScheduleMask): { sortWeight: number; sortDias: number; sortJanelas: number } {
     let sortDias = 0; // número de dias com pelo menos uma aula
     let sortJanelas = 0; // total de janelas na semana
-    let sortPeso = 0; // menor é melhor (menos / mais cedo)
+    let sortWeight = 0; // menor é melhor (menos / mais cedo)
 
     // TODO: Conferir
     // Percorre cada dia para calcular dias, janelas e peso
@@ -208,18 +208,18 @@ function calculateWeight(mask: ScheduleMask): { sortPeso: number; sortDias: numb
 
             // Índice de linha do tempo: mais cedo na semana/dia = menor valor
             const timelineIndex = dia * NUM_SLOTS + slot;
-            sortPeso += timelineIndex;
+            sortWeight += timelineIndex;
         }
 
         sortDias++;
 
         // Janelas = slots vazios entre a primeira e a última aula do dia
-        const faixaTotal = lastSlot - firstSlot + 1; // slots entre primeira e última (inclusive)
-        const janelasNoDia = faixaTotal - dayOccupiedCount;
+        const slotSpan = lastSlot - firstSlot + 1; // slots entre primeira e última (inclusive)
+        const janelasNoDia = slotSpan - dayOccupiedCount;
         sortJanelas += Math.max(0, janelasNoDia);
     }
 
-    return { sortPeso, sortDias, sortJanelas };
+    return { sortWeight, sortDias, sortJanelas };
 }
 
 export function findClosestCombination(currentCombo: Plano | null, allCombos: Plano[]): number {

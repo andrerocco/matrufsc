@@ -17,7 +17,7 @@ interface SearchEntry {
     codigo: string;
     nome: string;
     // The name as the list prints it, curso included, since users type that too ("estagio eletrica").
-    texto: string;
+    label: string;
 }
 
 export function indexDisciplinas(campus?: Pick<JSONCampus, "cursos" | "disciplinas">): SearchEntry[] {
@@ -28,18 +28,18 @@ export function indexDisciplinas(campus?: Pick<JSONCampus, "cursos" | "disciplin
             disciplina,
             codigo,
             nome: normalize(nome),
-            texto: normalize(formatDisciplinaLabel(disciplina, campus.cursos)),
+            label: normalize(formatDisciplinaLabel(disciplina, campus.cursos)),
         };
     });
 }
 
-const ROMANOS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
-const OUTRA_FORMA = new Map<string, string>();
-ROMANOS.forEach((r, i) => OUTRA_FORMA.set(r, `${i + 1}`).set(`${i + 1}`, r));
+const ROMAN_NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+const NUMERAL_ALIASES = new Map<string, string>();
+ROMAN_NUMERALS.forEach((r, i) => NUMERAL_ALIASES.set(r, `${i + 1}`).set(`${i + 1}`, r));
 
 // A phrase found in the name scores more the earlier it starts, and most when it is the whole name.
-function phraseScore(texto: string, nome: string, phrase: string): number {
-    const at = texto.indexOf(phrase);
+function phraseScore(label: string, nome: string, phrase: string): number {
+    const at = label.indexOf(phrase);
     return at === -1 ? 0 : 500 + Math.max(0, 50 - at) + (nome === phrase ? 100 : 0);
 }
 
@@ -58,13 +58,13 @@ function matchDisciplinas(query: string, index: SearchEntry[]): Match[] {
     const tokens = q.split(/\s+/).filter(Boolean);
     // After the first word a numeral also matches its other form as a whole word: "fisica 2" finds Física II, and
     // "calculo ii" lists Cálculo 2 right below Cálculo II.
-    const others = tokens.map((t, i) => (i > 0 ? OUTRA_FORMA.get(t) : undefined));
+    const others = tokens.map((t, i) => (i > 0 ? NUMERAL_ALIASES.get(t) : undefined));
     const otherWords = others.map((o) => (o ? new RegExp(`\\b${o}\\b`) : undefined));
     const alt = tokens.map((t, i) => others[i] ?? t).join(" ");
     const fits = (s: string) => tokens.every((t, i) => s.includes(t) || otherWords[i]?.test(s));
     const matches: Match[] = [];
 
-    for (const { disciplina, codigo, nome, texto } of index) {
+    for (const { disciplina, codigo, nome, label } of index) {
         let score = 0;
 
         if (codigo === code) score = 10000;
@@ -72,9 +72,9 @@ function matchDisciplinas(query: string, index: SearchEntry[]): Match[] {
         else if (codigo.includes(code)) score = 1000;
 
         const direct = score > 0 || fits(nome);
-        if (fits(texto)) {
-            const phrase = Math.max(phraseScore(texto, nome, q), phraseScore(texto, nome, alt) - 1);
-            score += phrase || 100 + Math.max(0, 50 - texto.indexOf(tokens[0]));
+        if (fits(label)) {
+            const phrase = Math.max(phraseScore(label, nome, q), phraseScore(label, nome, alt) - 1);
+            score += phrase || 100 + Math.max(0, 50 - label.indexOf(tokens[0]));
         }
 
         if (score > 0) matches.push({ disciplina, score, direct });
@@ -86,27 +86,27 @@ function matchDisciplinas(query: string, index: SearchEntry[]): Match[] {
 export const searchDisciplinas = (query: string, index: SearchEntry[]): JSONDisciplina[] =>
     matchDisciplinas(query, index).map((match) => match.disciplina);
 
-type Filtro = Record<TokenKey, ReadonlySet<string>>;
+type Filters = Record<TokenKey, ReadonlySet<string>>;
 
-const filtroOf = (segments: Segment[]): Filtro => ({
+const filtersOf = (segments: Segment[]): Filters => ({
     curso: new Set(selectedValues(segments, "curso").map((v) => v.id)),
     professor: new Set(selectedValues(segments, "professor").map((v) => v.id)),
     departamento: new Set(selectedValues(segments, "departamento").map((v) => v.id)),
 });
 
-const isActive = (filtro: Filtro) => TOKEN_KEYS.some((key) => filtro[key].size > 0);
+const isActive = (filters: Filters) => TOKEN_KEYS.some((key) => filters[key].size > 0);
 
 // Chips of one key widen (any of these cursos), keys narrow each other, and curso and professor must hold on
 // the same turma: "curso: X professor: P" means P's turma offered to X, not any turma of each.
-const turmaMatches = (turma: JSONTurma, filtro: Filtro) =>
-    (filtro.curso.size === 0 || filtro.curso.has(String(turma[9]))) &&
-    (filtro.professor.size === 0 || turma[8].some((p) => filtro.professor.has(p)));
+const turmaMatches = (turma: JSONTurma, filters: Filters) =>
+    (filters.curso.size === 0 || filters.curso.has(String(turma[9]))) &&
+    (filters.professor.size === 0 || turma[8].some((p) => filters.professor.has(p)));
 
-function filterDisciplinas(index: SearchEntry[], filtro: Filtro): SearchEntry[] {
+function filterDisciplinas(index: SearchEntry[], filters: Filters): SearchEntry[] {
     return index.filter(
         ({ disciplina: [codigo, , turmas] }) =>
-            (filtro.departamento.size === 0 || filtro.departamento.has(departamentoOf(codigo))) &&
-            turmas.some((turma) => turmaMatches(turma, filtro)),
+            (filters.departamento.size === 0 || filters.departamento.has(departamentoOf(codigo))) &&
+            turmas.some((turma) => turmaMatches(turma, filters)),
     );
 }
 
@@ -137,8 +137,8 @@ const tokenRows = (key: TokenKey, entries: TokenOption[]): SearchRow<JSONDiscipl
 // While one key is being chosen, only the values the other keys' chips leave reachable are offered: the
 // professores of the chosen cursos, the cursos a chosen professor teaches, the departamentos of either.
 // Chips of the same key widen, so they never narrow their own list.
-function candidates(key: TokenKey, tokenOptions: TokenOptions, index: SearchEntry[], filtro: Filtro): TokenOption[] {
-    const others: Filtro = { ...filtro, [key]: new Set<string>() };
+function candidates(key: TokenKey, tokenOptions: TokenOptions, index: SearchEntry[], filters: Filters): TokenOption[] {
+    const others: Filters = { ...filters, [key]: new Set<string>() };
     if (!isActive(others)) return tokenOptions[key];
     const present = new Set<string>();
     for (const { disciplina } of filterDisciplinas(index, others)) {
@@ -165,13 +165,13 @@ function suggestions(
     query: string,
     tokenOptions: TokenOptions,
     index: SearchEntry[],
-    filtro: Filtro,
+    filters: Filters,
     noItems: boolean,
 ) {
     const offer = (key: TokenKey, pick: (entries: TokenOption[]) => TokenOption[]) =>
         tokenRows(
             key,
-            pick(candidates(key, tokenOptions, index, filtro)).filter((e) => !filtro[key].has(e.id)),
+            pick(candidates(key, tokenOptions, index, filters)).filter((e) => !filters[key].has(e.id)),
         );
     const code = normalize(query);
     return [
@@ -189,17 +189,17 @@ export function searchRows(
     tokenOptions: TokenOptions,
 ): SearchRow<JSONDisciplina>[] {
     const editing = editingAt(segments)?.segment;
-    const filtro = filtroOf(segments);
+    const filters = filtersOf(segments);
     if (editing) {
         return tokenRows(
             editing.key,
-            searchEntries(editing.value, candidates(editing.key, tokenOptions, index, filtro)),
+            searchEntries(editing.value, candidates(editing.key, tokenOptions, index, filters)),
         );
     }
 
     const query = queryText(segments);
-    const scoped = isActive(filtro) ? filterDisciplinas(index, filtro) : index;
-    const ordered = filtro.curso.size > 0 ? sortByFase(scoped, filtro.curso) : scoped;
+    const scoped = isActive(filters) ? filterDisciplinas(index, filters) : index;
+    const ordered = filters.curso.size > 0 ? sortByFase(scoped, filters.curso) : scoped;
     const matches = matchDisciplinas(query, ordered);
     const items = itemRows(matches.map((match) => match.disciplina));
     // The best disciplina stays above the suggested filters, so Enter still adds it, unless only the curso after
@@ -210,7 +210,7 @@ export function searchRows(
     return [
         ...(key ? [{ kind: "key" as const, key }] : []),
         ...items.slice(0, lead),
-        ...suggestions(query, tokenOptions, index, filtro, items.length === 0),
+        ...suggestions(query, tokenOptions, index, filters, items.length === 0),
         ...items.slice(lead),
     ];
 }

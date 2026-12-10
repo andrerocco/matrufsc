@@ -72,10 +72,10 @@ function replaceBrowserCopy(url: string) {
 
 async function fetchCampusData(source: { semester: string; campus: JSONCampusCode }): Promise<JSONCampus> {
     const { semester, campus } = source;
-    const ano = semester.slice(0, 4);
+    const year = semester.slice(0, 4);
 
     try {
-        return await loadCampusData(`${import.meta.env.BASE_URL}data/${ano}/${semester}-${campus}.json`);
+        return await loadCampusData(`${import.meta.env.BASE_URL}data/${year}/${semester}-${campus}.json`);
     } catch (error) {
         console.error("Error fetching campus data:", error);
         throw error;
