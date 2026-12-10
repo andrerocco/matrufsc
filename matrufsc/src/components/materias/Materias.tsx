@@ -4,7 +4,7 @@ import GripVertical from "lucide-solid/icons/grip-vertical";
 import X from "lucide-solid/icons/x";
 import { usePlano } from "~/context/plano/Plano.store";
 import type { Materia, Turma } from "~/data/types";
-import { materiaNome } from "~/lib/nomeCompleto";
+import { formatMateriaLabel } from "~/lib/disciplinaLabel";
 import { dragRow } from "./dragRow";
 import { useHorariosOverlay } from "../horarios/useHorariosOverlay";
 
@@ -168,7 +168,7 @@ function MateriaRow(props: {
             </td>
             <td class="px-3 py-1.5">{props.materia.id}</td>
             <td class="relative px-3 py-1.5">
-                <span>{materiaNome(props.materia)}</span>
+                <span>{formatMateriaLabel(props.materia)}</span>
                 <Show when={props.actions}>
                     <div class="absolute inset-y-0 right-0 flex opacity-0 select-none group-hover:opacity-100 group-data-dragging:opacity-100 has-focus-visible:opacity-100">
                         <button

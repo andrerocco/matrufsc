@@ -17,7 +17,7 @@ import Footer from "~/components/footer/Footer";
 import Search from "~/components/search/Search";
 import { indexDisciplinas, searchRows } from "~/components/search/searchDisciplinas";
 import { buildCatalogo } from "~/components/search/catalogo";
-import { disciplinaPartes } from "~/lib/nomeCompleto";
+import { getDisciplinaLabelParts } from "~/lib/disciplinaLabel";
 import Materias from "~/components/materias/Materias";
 import Turmas from "~/components/turmas/Turmas";
 import Horarios from "~/components/horarios/Horarios";
@@ -153,8 +153,11 @@ export default function App() {
                                 if (data && sem) handleSelectMateria(data, disciplina, campus(), sem);
                             }}
                             getLabel={(disciplina) => {
-                                const { nome, curso } = disciplinaPartes(disciplina, campusData()?.cursos ?? {});
-                                return { code: disciplina[0], name: nome, detail: curso };
+                                const { name, cursoLabel } = getDisciplinaLabelParts(
+                                    disciplina,
+                                    campusData()?.cursos ?? {},
+                                );
+                                return { code: disciplina[0], name, detail: cursoLabel };
                             }}
                             picked={(disciplina) => materias.some((materia) => materia.id === disciplina[0])}
                             onRemove={(disciplina) => {
