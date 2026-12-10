@@ -14,8 +14,8 @@ declare global {
  * para boa parte dos usuários, então `window.gtag` pode simplesmente não existir — medir nunca pode
  * quebrar a página, daí o encadeamento opcional.
  */
-export function track(evento: string, params?: Record<string, unknown>): void {
-    window.gtag?.("event", evento, params);
+export function track(eventName: string, params?: Record<string, unknown>): void {
+    window.gtag?.("event", eventName, params);
 }
 
 /** Anexadas a todos os eventos enviados depois, inclusive os automáticos do GA. */
