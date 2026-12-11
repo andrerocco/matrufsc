@@ -24,6 +24,7 @@ import Horarios from "~/components/horarios/Horarios";
 import TouchStage from "~/components/horarios/TouchStage";
 import CombinacaoSpinner from "./components/horarios/CombinacaoSpinner";
 import Announcements from "~/components/announcements/Announcements";
+import NewSemesterToast from "~/components/header/NewSemesterToast";
 import UndoToast from "~/components/materias/UndoToast";
 import LostCombinacaoToast from "~/components/horarios/LostCombinacaoToast";
 import PickToast, { announcePick } from "~/components/search/PickToast";
@@ -198,6 +199,10 @@ export default function App() {
                 </Show>
             </div>
             {/* Outside the page, whose `translate` would become what the toast is fixed to */}
+            <NewSemesterToast
+                planSemester={urlOrigin?.semester}
+                newest={semesterOptions.state === "ready" ? semesterOptions()?.[0] : undefined}
+            />
             <UndoToast />
             <LostCombinacaoToast />
             <PickToast />
