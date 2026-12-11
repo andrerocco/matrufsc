@@ -3,6 +3,7 @@ import { clsx } from "clsx";
 import X from "lucide-solid/icons/x";
 import Sheet from "~/components/sheet/Sheet";
 import { isTouch, viewport } from "~/lib/media";
+import { track } from "~/lib/analytics";
 import { useClickOutside } from "./useClickOutside";
 import {
     EMPTY,
@@ -144,6 +145,9 @@ export default function Search<T>(props: {
             if (picked(row)) props.onRemove(row.item);
             else props.onSelect(row.item);
             return;
+        }
+        if (row.kind === "token") {
+            track("filtro_aplicado", { filtro: row.key, ...(row.key !== "professor" && { valor: row.value.nome }) });
         }
         apply(row.kind === "key" ? openKey(line(), row.key) : selectValue(line(), row.key, row.value));
         focusLine();
