@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { createEffect, createMemo, For, on, Show, type Accessor } from "solid-js";
+import { createEffect, createMemo, createRenderEffect, For, on, Show, type Accessor } from "solid-js";
 import { mergeEquivalentTurmas } from "~/context/plano/combinacoes";
 import { usePlano } from "~/context/plano/Plano.store";
 import type { Materia, Turma } from "~/data/types";
@@ -30,6 +30,7 @@ export default function Turmas(props: { class?: string }) {
                     <div class="relative flex-1 overflow-x-auto overflow-y-hidden">
                         <table class="min-w-full table-fixed divide-y divide-neutral-400">
                             <TurmasTableHead
+                                materia={materia()}
                                 onClose={() => {
                                     clearOverlay();
                                     setFocusedMateriaId(null);
@@ -50,16 +51,33 @@ export default function Turmas(props: { class?: string }) {
     );
 }
 
-function TurmasTableHead(props: { onClose?: () => void }) {
+function TurmasTableHead(props: { materia: Materia; onClose?: () => void }) {
+    const { updateTurmasSelected } = usePlano();
+    const selectedCount = () => props.materia.turmas.filter((turma) => turma.selected).length;
+    const mixed = () => selectedCount() > 0 && selectedCount() < props.materia.turmas.length;
+
     return (
         <thead class="relative bg-neutral-100">
             <tr class="h-9 divide-x divide-neutral-400">
                 <th>
-                    {/* <input
-                        type="checkbox"
-                        checked
-                        class="pointer-events-none mr-0 translate-y-[3px] cursor-pointer opacity-0"
-                    /> */}
+                    <Show when={props.materia.turmas.length > 0}>
+                        <div class="flex items-center justify-center">
+                            <input
+                                ref={(input) => createRenderEffect(() => (input.indeterminate = mixed()))}
+                                type="checkbox"
+                                title="Todas as turmas"
+                                checked={selectedCount() === props.materia.turmas.length}
+                                onChange={(event) =>
+                                    updateTurmasSelected(
+                                        props.materia.id,
+                                        props.materia.turmas.map((turma) => turma.id),
+                                        event.currentTarget.checked,
+                                    )
+                                }
+                                class="hit-area-2.75 mr-0 cursor-pointer"
+                            />
+                        </div>
+                    </Show>
                 </th>
                 <th class="w-24 px-3 py-[5px] text-left font-normal text-neutral-700">Turma</th>
                 <th class="w-[1%] px-3 py-[5px] text-left font-normal text-neutral-700">Vagas</th>
