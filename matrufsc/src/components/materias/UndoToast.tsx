@@ -1,6 +1,6 @@
 import { createSignal, Show } from "solid-js";
 import { usePlano } from "~/context/plano/Plano.store";
-import Toast from "~/components/toast/Toast";
+import Toast, { TOAST_BUTTON } from "~/components/toast/Toast";
 
 const UNDO_MS = 6000;
 
@@ -26,10 +26,7 @@ export default function UndoToast() {
             {(removed) => (
                 <Toast>
                     <span>{removed().id} removida</span>
-                    <button
-                        class="h-[44px] cursor-pointer px-4 text-blue-300 underline"
-                        onClick={() => undo(removed().restore)}
-                    >
+                    <button class={`${TOAST_BUTTON} text-blue-300 underline`} onClick={() => undo(removed().restore)}>
                         Desfazer
                     </button>
                 </Toast>

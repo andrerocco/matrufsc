@@ -2,6 +2,8 @@ import type { JSXElement } from "solid-js";
 import clsx from "clsx";
 import { viewport } from "~/lib/media";
 
+export const TOAST_BUTTON = "hit-area-2 flex h-9 cursor-pointer items-center px-3";
+
 export default function Toast(props: {
     children: JSXElement;
     // Shown while the keyboard is up: sits above it, and lets taps through to what is behind.
@@ -18,7 +20,7 @@ export default function Toast(props: {
             <div
                 role="status"
                 class={clsx(
-                    "flex items-center gap-2 rounded-md bg-neutral-800 pl-4 text-white",
+                    "flex items-center rounded-md bg-neutral-800 pl-3 text-white",
                     !props.overKeyboard && "pointer-events-auto",
                 )}
             >

@@ -1,7 +1,7 @@
 import { createEffect, onCleanup, Show } from "solid-js";
 import X from "lucide-solid/icons/x";
 import { useUrlState } from "~/context/url/UrlState";
-import Toast from "~/components/toast/Toast";
+import Toast, { TOAST_BUTTON } from "~/components/toast/Toast";
 
 const NOTICE_MS = 6000;
 
@@ -17,15 +17,11 @@ export default function LostCombinacaoToast() {
     return (
         <Show when={combinacaoLost()}>
             <Toast>
-                <span class="py-2">
+                <span class="py-1.5">
                     Uma turma mudou desde que este link foi salvo pela última vez. A grade escolhida pode ter mudado.
                 </span>
-                <button
-                    class="flex h-[44px] cursor-pointer items-center px-4"
-                    aria-label="Fechar"
-                    onClick={dismissCombinacaoLost}
-                >
-                    <X size="1.25em" strokeWidth={1.75} aria-hidden="true" />
+                <button class={TOAST_BUTTON} aria-label="Fechar" onClick={dismissCombinacaoLost}>
+                    <X size="1.1em" strokeWidth={1.75} aria-hidden="true" />
                 </button>
             </Toast>
         </Show>

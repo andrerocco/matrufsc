@@ -17,7 +17,7 @@ export default function PickToast() {
     return (
         <Show when={notice()}>
             <Toast overKeyboard>
-                <span class="py-2 pr-4">{notice()}</span>
+                <span class="py-1.5 pr-3">{notice()}</span>
             </Toast>
         </Show>
     );
