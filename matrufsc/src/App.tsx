@@ -47,6 +47,12 @@ export default function App() {
         storage: createPersistedSignal("matrufsc:semesterOptions"),
     });
     const [semester, setSemester] = createSignal(urlOrigin?.semester ?? semesterOptions()?.[0]);
+    // Until the link, the select or a pick settles it, the newest semester, which a cached list may not have yet.
+    let semesterSettled = !!urlOrigin;
+    const settleSemester = (value: string) => {
+        semesterSettled = true;
+        setSemester(value);
+    };
     // A cached list can predate the link's semester, which the effect below would then replace.
     const knownSemesterOptions = () => {
         const options = semesterOptions();
@@ -76,7 +82,7 @@ export default function App() {
         const options = knownSemesterOptions();
         if (!options) return;
         const current = semester();
-        if (current && options.some((option) => option === current)) return;
+        if (current && options.includes(current) && semesterSettled) return;
         setSemester(options[0] ?? "");
     });
 
@@ -90,6 +96,7 @@ export default function App() {
         try {
             // On a touch screen the turmas open over the search, so they wait for a tap on the matéria.
             addMateria(parsedMateria, !isTouch());
+            settleSemester(semester);
             if (isTouch()) announcePick(parsedMateria.id, true);
             countPick(parsedMateria.id, true);
             track("materia_adicionada", {
@@ -124,7 +131,7 @@ export default function App() {
                         onCampusChange={changeCampus}
                         semesterOptions={knownSemesterOptions()}
                         semesterValue={semester()}
-                        onSemesterChange={setSemester}
+                        onSemesterChange={settleSemester}
                         disabled={urlStateLoading()}
                         showExportOptions={!isTouch() && materias.length > 0}
                     />
